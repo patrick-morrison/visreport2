@@ -17,6 +17,7 @@ from django.contrib import admin
 from django.urls import include, path
 from report import views
 from weather import views as weather_views
+from outlook import views as outlook_views
 from django.views.generic import RedirectView
 
 urlpatterns = [
@@ -25,6 +26,7 @@ urlpatterns = [
     path('about', views.about, name='about'),
     path('list', views.list_reports.as_view(), name='list'),
     path('guide', views.guide.as_view(), name='guide'),
+    path('outlook/<slug:slug>', outlook_views.outlook_block, name='outlook'),
     path('<slug:slug>', views.detail_site.as_view(), name='detail_site'),
     path('sites.json', views.sites_json.as_view(), name='sites_json'),
     path('reports.json', views.reports_json, name='reports_json'),

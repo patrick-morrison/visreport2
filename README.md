@@ -30,6 +30,22 @@ python manage.py runserver
 
 Go to 127.0.0.1:8000. It will be running there.
 
+## Outlook (river-mouth sites)
+
+North Mole, Port Beach, South Fremantle and South Cottesloe show a 7-day outlook: for each day, the share of past
+reports that were 8 m or better in similar conditions (3 days of wind and offshore swell). Nothing is modelled; every
+number is a count of Vis.Report reports. The rule and its cut-offs are in `outlook/rules.py`, the analysis behind them
+in [vispredict26](https://github.com/patrick-morrison/vispredict26).
+
+```bash
+python manage.py backfill_outlook     # once: ERA5 history back to Nov 2019 (about 20 s)
+python manage.py update_outlook       # every few hours, from cron
+```
+
+Example crontab line: `17 */3 * * * cd /srv/visreport2 && venv/bin/python manage.py update_outlook`.
+The page loads the outlook after it renders (`/outlook/<site>`), and hides it if the forecast is more than a day old.
+Data: Open-Meteo (free for non-commercial use), ERA5 history and forecast, no API key needed.
+
 ## Deploying
 
 I have it deployed on Digital Ocean App Platform, with a Postgres database and a static site. It needs the following environment variables

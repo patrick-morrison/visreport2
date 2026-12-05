@@ -10,6 +10,7 @@ from .forms import *
 from django.contrib.auth import authenticate, login
 from django.contrib.auth.models import User
 from django.utils import timezone
+from outlook.rules import RIVER_MOUTH
 
 
 # Create your views here.
@@ -24,6 +25,11 @@ class detail_site(FormMixin, generic.DetailView):
     model = Site
     form_class = ReportForm
     template_name = 'report/detail_site.html'
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['has_outlook'] = self.object.slug in RIVER_MOUTH
+        return context
     def post(self, request, *args, **kwargs):
         filled_form = ReportForm(request.POST)
         if filled_form.is_valid():

@@ -1,0 +1,69 @@
+"""The river-mouth rule, in plain Python.
+
+Everything a diver sees in the outlook comes from these few lines and from the
+site's own reports. No fitted model: each day is put in one of six groups by the
+3 days of wind and offshore swell before it, and the outlook shows what divers
+reported on past days in the same group.
+
+Analysis and cut-offs: github.com/patrick-morrison/vispredict26 (FINDINGS.md).
+Cut-offs were set on ERA5 daily means at 32S 115E (swell) and 32S 115.25E (wind).
+"""
+from datetime import timedelta
+
+# North Mole, Port Beach, South Fremantle and South Cottesloe share one rule.
+RIVER_MOUTH = ('NMF', 'PRT', 'FRE', 'SCR')
+
+EASTERLY = -2.0             # 3-day mean east-west wind (m/s) below this = easterly
+SWELL_CUTS = (2.12, 2.49)   # 3-day mean offshore swell (m): small | medium | big
+
+# Same colour bands as the report table (table-danger, -warning, -success, -primary).
+BANDS = ('under 3 m', '3–7 m', '8–15 m', '16 m+')
+GOOD = 8                    # "good" means 8 m or better
+
+
+def band(visibility):
+    """Index into BANDS for one report, matching the report table's thresholds."""
+    if visibility >= 16:
+        return 3
+    if visibility >= 8:
+        return 2
+    if visibility >= 3:
+        return 1
+    return 0
+
+
+def tally(visibilities):
+    """Count reports in each band: [under 3, 3-7, 8-15, 16+]."""
+    counts = [0, 0, 0, 0]
+    for v in visibilities:
+        counts[band(v)] += 1
+    return counts
+
+
+def share_good(counts):
+    """Percent of reports 8 m or better, or None with no reports."""
+    n = sum(counts)
+    return round(100 * (counts[2] + counts[3]) / n) if n else None
+
+
+def three_day(daily, day):
+    """Mean of (wind, swell) over `day` and the two days before, or None if any is missing."""
+    rows = [daily.get(day - timedelta(days=k)) for k in range(3)]
+    if None in rows:
+        return None
+    return (sum(r[0] for r in rows) / 3, sum(r[1] for r in rows) / 3)
+
+
+def group(wind, swell):
+    """The group a day belongs to, e.g. ('easterly', 'small')."""
+    small, big = SWELL_CUTS
+    size = 'small' if swell < small else 'medium' if swell < big else 'big'
+    return ('easterly' if wind < EASTERLY else 'not easterly', size)
+
+
+def wind_words(wind):
+    if wind < EASTERLY:
+        return 'easterly'
+    if wind > -EASTERLY:
+        return 'westerly'
+    return 'light or mixed'
