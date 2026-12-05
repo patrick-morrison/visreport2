@@ -12,6 +12,18 @@
 
 <style> /* set the CSS */
 
+.lane-tip { position: fixed; z-index: 1000; pointer-events: none; width: max-content; max-width: 250px;
+  background: #fff; border: 1px solid #dee2e6; border-radius: 10px; box-shadow: 0 6px 20px rgba(0,0,0,.15);
+  padding: 10px 12px; font-size: 14px; line-height: 1.35; color: #212529; text-align: left; }
+.lane-tip .head { display: flex; justify-content: space-between; gap: 12px; font-size: 15px; }
+.lane-tip .sub { color: #6c757d; margin-top: 3px; }
+.lane-tip .warn { color: #b02a37; margin-top: 4px; }
+.lane-tip .great { color: #084298; margin-top: 6px; font-weight: 600; }
+.lane-tip table { margin-top: 4px; width: 100%; font-variant-numeric: tabular-nums; }
+.lane-tip td { padding: 1px 0; }
+.lane-tip td:last-child { text-align: right; font-weight: 600; padding-left: 14px; }
+.lane-tip .sw { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+
 .grid line {
   stroke: lightgrey;
   stroke-opacity: 0.7;
@@ -412,8 +424,37 @@ svg.append("linearGradient")
             });
     }
 
+    // The lane's tooltip: one row per band, best at the top like the bar, counts lined up on the right.
+    var laneTip = d3.select('body').append('div').attr('class', 'lane-tip').style('display', 'none');
+    var tipBands = [['16 m+', '#cfe2ff'], ['8–15 m', '#d1e7dd'], ['3–7 m', '#fff3cd'], ['under 3 m', '#f8d7da']];
+
+    function showLaneTip(event, day, start) {
+        var rows = [3, 2, 1, 0].filter(function(i) { return day.counts[i]; }).map(function(i) {
+            var band = tipBands[3 - i];
+            return '<tr><td><span class="sw" style="background:' + band[1] + '"></span>' + band[0] + '</td><td>' + day.counts[i] + '</td></tr>';
+        }).join('');
+        var swell = day.arriving ? 'swell ' + day.swell_today + ' m arriving (' + day.swell + ' m before)' : 'swell ' + day.swell + ' m';
+        laneTip.html(
+            '<div class="head"><b>' + d3.timeFormat('%a %-d')(start) + '</b>' +
+            (day.range ? '<span>likely <b>' + day.range[0] + '–' + day.range[1] + ' m</b></span>' : '') + '</div>' +
+            '<div class="sub">' + day.wind + ' · ' + swell + '</div>' +
+            (day.arriving ? '<div class="warn">Big swell arrives that day, so it is matched with big-swell days.</div>' : '') +
+            '<div class="sub">On ' + day.reports + ' similar days, divers reported:</div>' +
+            '<table>' + rows + '</table>' +
+            (day.great ? '<div class="great">' + day.great + ' of ' + day.reports + ' were 15 m or better</div>' : ''))
+            .style('display', 'block');
+        var box = laneTip.node().getBoundingClientRect();
+        var visible = document.documentElement.clientWidth;   // without the scrollbar
+        var left = Math.max(8, Math.min(event.clientX - box.width / 2, visible - box.width - 8));
+        var top = event.clientY - box.height - 14;
+        if (top < 8) top = event.clientY + 18;
+        laneTip.style('left', left + 'px').style('top', top + 'px');
+    }
+    function hideLaneTip() { laneTip.style('display', 'none'); }
+    document.addEventListener('click', hideLaneTip);
+    window.addEventListener('scroll', hideLaneTip, { passive: true });
+
     function drawLane(days) {
-        var bands = ['under 3 m', '3–7 m', '8–15 m', '16 m+'];
         var bandColours = ['#f8d7da', '#fff3cd', '#d1e7dd', '#cfe2ff'];
         var rangeColours = {good: '#198754', fair: '#495057', poor: '#adb5bd'};
         var parseDay = d3.timeParse('%Y-%m-%d');
@@ -453,22 +494,10 @@ svg.append("linearGradient")
                 g.append('text').attr('x', (x0 + x1) / 2).attr('y', 63).attr('text-anchor', 'middle')
                     .style('font-size', '11px').attr('fill', '#b02a37').text('swell ↑');
             }
-            var counts = day.counts.map(function(n, i) { return n ? n + ' ' + bands[i] : null; }).filter(Boolean).join(' · ');
-            var show = function(event) {
-                Tooltip.style('opacity', .95).style('height', 'auto').style('min-width', '200px').style('max-width', '240px')
-                    .html('<b>' + d3.timeFormat('%a %-d')(start) + '</b>: likely ' +
-                          (day.range ? day.range[0] + '–' + day.range[1] + ' m' : 'unknown') +
-                          '<br><span class="text-muted">' + day.wind + ', swell ' +
-                          (day.arriving ? day.swell + ' m over 3 days, ' + day.swell_today + ' m arriving'
-                                        : day.swell + ' m') + '<br>' +
-                          (day.arriving ? '<b style="color:#b02a37">Big swell arrives that day</b>, so it is matched with big-swell days.<br>' : '') +
-                          day.reports + ' similar days: ' + counts +
-                          (day.great ? '<br>15 m+ on ' + day.great + ' of them' : '') + '</span>')
-                    .style('top', (event.clientY - 110) + 'px').style('left', (event.clientX - 100) + 'px');
-            };
             g.append('rect').attr('x', x0).attr('y', 0).attr('width', x1 - x0).attr('height', 64).attr('fill', 'transparent')
-                .on('mouseover', show).on('click', show)
-                .on('mouseout', function() { Tooltip.style('opacity', 0); });
+                .on('mouseover', function(event) { showLaneTip(event, day, start); })
+                .on('click', function(event) { event.stopPropagation(); showLaneTip(event, day, start); })
+                .on('mouseout', hideLaneTip);
         });
     }
 {% endif %}
