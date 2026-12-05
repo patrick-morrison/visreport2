@@ -14,12 +14,20 @@ import requests
 import io
 from django.conf import settings
 from djgeojson.fields import PointField
+from outlook.outlook import week
+from outlook.rules import RIVER_MOUTH
 
 # Create your views here.
 
 class site_weather_edit(generic.DetailView):
     model = SiteWeather
     template_name = 'weather/site_weather_edit.html'
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        if self.object.site.slug in RIVER_MOUTH:
+            context['outlook'] = week()
+        return context
     def post(self, request, *args, **kwargs):
             siteweather = get_object_or_404(SiteWeather, slug=self.kwargs['slug'])
             siteweather.wind = request.POST['wind']

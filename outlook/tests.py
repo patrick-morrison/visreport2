@@ -144,3 +144,13 @@ class OutlookTest(TestCase):
         self.assertEqual(len(data['days']), 7)
         self.assertEqual(data['days'][0]['counts'], [0, 1, 3, 0])
         self.assertEqual(self.client.get('/outlook/RNN.json').status_code, 204)
+
+    def test_weather_details_page(self):
+        from weather.models import SiteWeather
+        SiteWeather.objects.create(site_id='NMF', slug='nmf')
+        SiteWeather.objects.create(site_id='RNN', slug='rnn')
+        with mock.patch.object(timezone, 'localdate', return_value=TODAY):
+            page = self.client.get('/sites_weather/nmf/edit/')
+        self.assertContains(page, 'Days like this')
+        self.assertContains(page, 'Easterlies, small swell')
+        self.assertNotContains(self.client.get('/sites_weather/rnn/edit/'), 'Days like this')

@@ -1,0 +1,66 @@
+{# The visibility outlook, in full, for the weather details page of river-mouth sites. #}
+<style>
+  .vis-details { font-variant-numeric: tabular-nums; --b0: #f8d7da; --b1: #fff3cd; --b2: #d1e7dd; --b3: #cfe2ff; --good: #198754; }
+  body.colourblind .vis-details { --b0: #f3c4b6; --b1: #fbe1c8; --b2: #c5dcf0; --b3: #8dbbe2; --good: #0077BB; }
+  .vis-details table { width: 100%; margin-bottom: .5rem; }
+  .vis-details th { font-weight: 600; font-size: .8rem; color: #6c757d; padding: 4px 6px; }
+  .vis-details td { padding: 6px; vertical-align: middle; }
+  .vis-details .num { text-align: right; white-space: nowrap; }
+  .vis-details .good { color: var(--good); font-weight: 700; }
+  .vis-details .fair { color: #212529; font-weight: 700; }
+  .vis-details .poor { color: #868e96; font-weight: 700; }
+  .vis-details .bar { display: flex; gap: 2px; height: 10px; border-radius: 3px; overflow: hidden; min-width: 80px; }
+  .vis-details .b0 { background: var(--b0); } .vis-details .b1 { background: var(--b1); }
+  .vis-details .b2 { background: var(--b2); } .vis-details .b3 { background: var(--b3); }
+  .vis-details tr.now td { background: #f1f3f5; }
+  .vis-details tr.now td:first-child { border-radius: 6px 0 0 6px; } .vis-details tr.now td:last-child { border-radius: 0 6px 6px 0; }
+  .vis-details .key { font-size: .8rem; color: #6c757d; }
+  .vis-details .key i { display: inline-block; width: .7em; height: .7em; border-radius: 2px; margin: 0 3px 0 8px; vertical-align: -1px; }
+</style>
+
+<div class="vis-details">
+  <h3>Visibility outlook</h3>
+  <p>{{ outlook.headline }}. {{ outlook.reason }}</p>
+
+  <h5>This week</h5>
+  <table>
+    <tr><th>Day</th><th>Last 3 days</th><th class="num">Likely</th></tr>
+    {% for day in outlook.days %}
+    <tr>
+      <td><b>{% if forloop.first %}Today{% else %}{{ day.date|date:'D' }}{% endif %}</b> <span class="text-muted">{{ day.date|date:'j' }}</span></td>
+      <td>{{ day.wind_words|capfirst }}, swell {% if day.arriving %}{{ day.swell|floatformat:1 }} → {{ day.swell_today|floatformat:1 }}{% else %}{{ day.swell|floatformat:1 }}{% endif %}&nbsp;m</td>
+      <td class="num {{ day.quality }}">{% if day.range %}{{ day.range.0 }}–{{ day.range.1 }}&nbsp;m{% else %}–{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </table>
+
+  <h5 class="mt-4">Days like this</h5>
+  <p class="small text-muted mb-1">Every past report at North Mole, Port Beach, South Fremantle and South Cottesloe, grouped by the 3 days of wind and offshore swell before it. This week's groups are shaded.</p>
+  <table>
+    <tr><th>Last 3 days</th><th class="num">Reports</th><th class="num">Likely</th><th class="num">15&nbsp;m+</th><th>All of them</th></tr>
+    {% for g in outlook.groups %}
+    <tr{% if g.this_week %} class="now"{% endif %}>
+      <td>{{ g.name }}</td>
+      <td class="num">{{ g.reports }}</td>
+      <td class="num {% if g.good >= 60 %}good{% elif g.good >= 35 %}fair{% else %}poor{% endif %}">{% if g.range %}{{ g.range.0 }}–{{ g.range.1 }}&nbsp;m{% else %}–{% endif %}</td>
+      <td class="num">{{ g.great }}</td>
+      <td><div class="bar">{% for count, label, i in g.bands %}{% if count %}<span class="b{{ i }}" style="flex: {{ count }}" title="{{ count }} {{ label }}"></span>{% endif %}{% endfor %}</div></td>
+    </tr>
+    {% endfor %}
+  </table>
+  <div class="key">Bar, worst to best:<i class="b0"></i>under 3&nbsp;m<i class="b1"></i>3–7&nbsp;m<i class="b2"></i>8–15&nbsp;m<i class="b3"></i>16&nbsp;m+</div>
+
+  <p class="small text-muted mt-3">
+    "Likely" is the middle half of what divers reported. Easterlies means the 3-day mean wind is offshore (below −2&nbsp;m/s).
+    Swell is offshore wave height: small under 2.1&nbsp;m, big 2.5&nbsp;m and over, and big swell arriving on the day counts as big.
+    History is ERA5. The forecast is Open-Meteo, which read {{ outlook.shift.1|floatformat:2 }}&nbsp;m swell and
+    {{ outlook.shift.0|floatformat:1 }}&nbsp;m/s wind away from ERA5 over the last month, so it is corrected by that much.
+    Updated {{ outlook.updated|timesince }} ago.
+    <a href="https://padmorrison.com" class="text-muted" target="_blank">Read how on my blog.</a>
+  </p>
+</div>
+
+<script>
+  // Follow the colour choice made with the button on the site page.
+  try { if (localStorage.getItem('visreport-colorblind') === '1') document.body.classList.add('colourblind'); } catch (e) {}
+</script>

@@ -96,6 +96,10 @@ class Day:
         return [i for i, n in enumerate(self.counts) for _ in range(n)]
 
     @property
+    def group_name(self):
+        return GROUP_NAMES[self.group]
+
+    @property
     def wind_words(self):
         return rules.wind_words(self.wind)
 
@@ -112,6 +116,8 @@ class Day:
 class Week:
     days: list
     updated: object
+    shift: tuple = (0.0, 0.0)     # how far the forecast read from ERA5 this month (wind m/s, swell m)
+    groups: list = None           # every group, for the details page
 
     @property
     def best(self):
@@ -128,7 +134,7 @@ class Week:
         if top.quality == 'good':
             return ('Good all week' if every_day else f'Best: {_span(self.best, today=self.days[0].date)}') + expect
         if top.quality == 'fair':
-            return 'A fair chance all week' if every_day else f'Best chance: {_span(self.best, today=self.days[0].date)}'
+            return ('A fair chance all week' if every_day else f'Best chance: {_span(self.best, today=self.days[0].date)}') + expect
         return 'Not a good week' + expect
 
     def as_dict(self):
@@ -174,7 +180,26 @@ def week(today=None, max_age=timedelta(hours=24)):
         if conditions is None:
             return None
         days.append(Day(today + timedelta(days=k), *conditions, reports.get(rules.group(*conditions), [])))
-    return Week(days, updated)
+    return Week(days, updated, shift, group_table(reports, {d.group for d in days}))
+
+
+GROUP_NAMES = {
+    ('easterly', 'small'): 'Easterlies, small swell', ('easterly', 'medium'): 'Easterlies, medium swell',
+    ('easterly', 'big'): 'Easterlies, big swell', ('not easterly', 'small'): 'No easterlies, small swell',
+    ('not easterly', 'medium'): 'No easterlies, medium swell', ('not easterly', 'big'): 'No easterlies, big swell',
+}
+
+
+def group_table(reports, this_week=()):
+    """One row per group, clearest first: what divers reported on days in it."""
+    rows = []
+    for key, name in GROUP_NAMES.items():
+        v = reports.get(key, [])
+        counts = rules.tally(v)
+        rows.append({'name': name, 'reports': len(v), 'range': rules.likely_range(v), 'great': rules.great_days(v),
+                     'good': rules.share_good(counts), 'bands': list(zip(counts, rules.BANDS, range(4))),
+                     'this_week': key in this_week})
+    return sorted(rows, key=lambda r: -(r['good'] or 0))
 
 
 def _span(days, today=None):

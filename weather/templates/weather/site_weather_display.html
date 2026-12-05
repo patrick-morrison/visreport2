@@ -11,6 +11,14 @@
 </div>
 
 <style> /* set the CSS */
+:root { --vis-b0: #f8d7da; --vis-b1: #fff3cd; --vis-b2: #d1e7dd; --vis-b3: #cfe2ff;
+        --vis-good: #198754; --vis-fair: #495057; --vis-poor: #adb5bd; --vis-good-text: #198754; }
+body.colourblind { --vis-b0: #f3c4b6; --vis-b1: #fbe1c8; --vis-b2: #c5dcf0; --vis-b3: #8dbbe2;
+        --vis-good: #0077BB; --vis-good-text: #0077BB; }
+.vis-lane .vb0 { fill: var(--vis-b0); } .vis-lane .vb1 { fill: var(--vis-b1); }
+.vis-lane .vb2 { fill: var(--vis-b2); } .vis-lane .vb3 { fill: var(--vis-b3); }
+.vis-lane .vq-good { fill: var(--vis-good); } .vis-lane .vq-fair { fill: var(--vis-fair); } .vis-lane .vq-poor { fill: var(--vis-poor); }
+.lane-tip .vq-good { color: var(--vis-good-text); } .lane-tip .vq-fair { color: #212529; } .lane-tip .vq-poor { color: #868e96; }
 
 .lane-tip { position: fixed; z-index: 1000; pointer-events: none; width: max-content; max-width: 250px;
   background: #fff; border: 1px solid #dee2e6; border-radius: 10px; box-shadow: 0 6px 20px rgba(0,0,0,.15);
@@ -82,6 +90,7 @@ var _parseTime = d3.timeParse("%Y-%m-%d %H:%M:%S");
 function applyColorblind(cb) {
     wind_colours.range(cb ? cbPalette : normalPalette);
     document.getElementById('cb-toggle').textContent = cb ? '◐ Colourblind' : '◐ Colours';
+    document.body.classList.toggle('colourblind', cb);   // the visibility outlook follows this too
     var guide = document.getElementById('graph-guide');
     if (guide) {
         guide.innerHTML = cb
@@ -426,22 +435,22 @@ svg.append("linearGradient")
 
     // The lane's tooltip: one row per band, best at the top like the bar, counts lined up on the right.
     var laneTip = d3.select('body').append('div').attr('class', 'lane-tip').style('display', 'none');
-    var tipBands = [['16 m+', '#cfe2ff'], ['8–15 m', '#d1e7dd'], ['3–7 m', '#fff3cd'], ['under 3 m', '#f8d7da']];
+    var tipBands = [['16 m+', 'var(--vis-b3)'], ['8–15 m', 'var(--vis-b2)'], ['3–7 m', 'var(--vis-b1)'], ['under 3 m', 'var(--vis-b0)']];
 
     function showLaneTip(event, day, start) {
         var rows = [3, 2, 1, 0].filter(function(i) { return day.counts[i]; }).map(function(i) {
             var band = tipBands[3 - i];
             return '<tr><td><span class="sw" style="background:' + band[1] + '"></span>' + band[0] + '</td><td>' + day.counts[i] + '</td></tr>';
         }).join('');
-        var swell = day.arriving ? 'swell ' + day.swell_today + ' m arriving (' + day.swell + ' m before)' : 'swell ' + day.swell + ' m';
+        var swell = day.arriving ? 'swell ' + day.swell + ' → ' + day.swell_today + ' m' : 'swell ' + day.swell + ' m';
         laneTip.html(
             '<div class="head"><b>' + d3.timeFormat('%a %-d')(start) + '</b>' +
-            (day.range ? '<span>likely <b>' + day.range[0] + '–' + day.range[1] + ' m</b></span>' : '') + '</div>' +
+            (day.range ? '<b class="vq-' + day.quality + '">' + day.range[0] + '–' + day.range[1] + ' m</b>' : '') + '</div>' +
             '<div class="sub">' + day.wind + ' · ' + swell + '</div>' +
-            (day.arriving ? '<div class="warn">Big swell arrives that day, so it is matched with big-swell days.</div>' : '') +
-            '<div class="sub">On ' + day.reports + ' similar days, divers reported:</div>' +
+            (day.arriving ? '<div class="warn">Big swell arriving: counted as a big-swell day</div>' : '') +
+            '<div class="sub">' + day.reports + ' similar days:</div>' +
             '<table>' + rows + '</table>' +
-            (day.great ? '<div class="great">' + day.great + ' of ' + day.reports + ' were 15 m or better</div>' : ''))
+            (day.great ? '<div class="great">' + day.great + ' were 15 m+</div>' : ''))
             .style('display', 'block');
         var box = laneTip.node().getBoundingClientRect();
         var visible = document.documentElement.clientWidth;   // without the scrollbar
@@ -455,8 +464,6 @@ svg.append("linearGradient")
     window.addEventListener('scroll', hideLaneTip, { passive: true });
 
     function drawLane(days) {
-        var bandColours = ['#f8d7da', '#fff3cd', '#d1e7dd', '#cfe2ff'];
-        var rangeColours = {good: '#198754', fair: '#495057', poor: '#adb5bd'};
         var parseDay = d3.timeParse('%Y-%m-%d');
         var top = height + 36;
 
@@ -474,7 +481,7 @@ svg.append("linearGradient")
             if (x1 - x0 < 12) return;
             var g = lane.append('g').style('cursor', 'pointer');
             g.append('text').attr('x', (x0 + x1) / 2).attr('y', 12).attr('text-anchor', 'middle')
-                .style('font-size', '13px').style('font-weight', 700).attr('fill', rangeColours[day.quality])
+                .style('font-size', '13px').style('font-weight', 700).attr('class', 'vq-' + day.quality)
                 .text(day.range ? day.range[0] + '–' + day.range[1] + ' m' : '–');
             // An upright bar of the matching past days, worst at the bottom: higher is clearer.
             // (Not horizontal, which would read as the course of the day.)
@@ -483,7 +490,7 @@ svg.append("linearGradient")
                 if (!n) return;
                 var h = barH * n / total;
                 g.append('rect').attr('x', cx - barW / 2).attr('y', cursor - h + 0.75).attr('width', barW)
-                    .attr('height', Math.max(2.5, h - 1.5)).attr('rx', 2).attr('fill', bandColours[i]);
+                    .attr('height', Math.max(2.5, h - 1.5)).attr('rx', 2).attr('class', 'vb' + i);
                 cursor -= h;
             });
             if (day.often_great && !day.arriving && day.top) {   // at least 1 in 5 similar days were 15 m+
