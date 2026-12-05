@@ -402,8 +402,9 @@ svg.append("linearGradient")
                 how.append('p').attr('class', 'mt-1 mb-0').text(
                     'The bottom row of the graph is the likely visibility each day. The river-mouth sites are clearest ' +
                     'after 3 days of easterly (offshore) wind with small swell, and murkiest after westerlies and big ' +
-                    'swell. Each day is matched to past days with similar wind and swell over the 3 days before it: ' +
-                    'the range is the middle half of what divers reported then, and the bar shows all of them. ' +
+                    'swell. Each day is matched to past days with similar wind and swell over the 3 days before it, ' +
+                    'and big swell arriving on the day counts as big straight away, because it stirs the water at once. ' +
+                    'The range is the middle half of what divers reported on those days, and the bar shows all of them. ' +
                     'Nothing is modelled. Every number comes from Vis.Report reports at North Mole, Port Beach, South ' +
                     'Fremantle and South Cottesloe. Wind and swell from ERA5 and Open-Meteo, updated ' +
                     d3.timeFormat('%-I %p %a')(new Date(outlook.updated)) + '.');
@@ -417,7 +418,7 @@ svg.append("linearGradient")
         var parseDay = d3.timeParse('%Y-%m-%d');
         var top = height + 36;
 
-        graphHeight = 250;
+        graphHeight = 258;
         d3.select('#wind_plot svg').attr('viewBox', '0 0 700 ' + graphHeight);
         applyGraphView(graphScrolled);
 
@@ -441,12 +442,19 @@ svg.append("linearGradient")
                     .attr('rx', 2).attr('fill', bandColours[i]);
                 cursor += w;
             });
+            if (day.arriving) {
+                g.append('text').attr('x', (x0 + x1) / 2).attr('y', 42).attr('text-anchor', 'middle')
+                    .style('font-size', '11px').attr('fill', '#b02a37').text('swell ↑');
+            }
             var counts = day.counts.map(function(n, i) { return n ? n + ' ' + bands[i] : null; }).filter(Boolean).join(' · ');
             var show = function(event) {
                 Tooltip.style('opacity', .95).style('height', 'auto').style('min-width', '200px').style('max-width', '240px')
                     .html('<b>' + d3.timeFormat('%a %-d')(start) + '</b>: likely ' +
                           (day.range ? day.range[0] + '–' + day.range[1] + ' m' : 'unknown') +
-                          '<br><span class="text-muted">' + day.wind + ', swell ' + day.swell + ' m<br>' +
+                          '<br><span class="text-muted">' + day.wind + ', swell ' +
+                          (day.arriving ? day.swell + ' m over 3 days, ' + day.swell_today + ' m arriving'
+                                        : day.swell + ' m') + '<br>' +
+                          (day.arriving ? '<b style="color:#b02a37">Big swell arrives that day</b>, so it is matched with big-swell days.<br>' : '') +
                           day.reports + ' similar days: ' + counts + '</span>')
                     .style('top', (event.clientY - 110) + 'px').style('left', (event.clientX - 100) + 'px');
             };

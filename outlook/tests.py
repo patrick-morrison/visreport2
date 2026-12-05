@@ -37,10 +37,17 @@ class RulesTest(TestCase):
     def test_quality(self):
         self.assertEqual([rules.quality(p) for p in (None, 10, 35, 59, 60)], ['poor', 'poor', 'fair', 'fair', 'good'])
 
-    def test_three_day_needs_all_three_days(self):
+    def test_conditions_need_all_three_days(self):
         daily = {TODAY: (1, 2), TODAY - timedelta(1): (2, 3), TODAY - timedelta(2): (3, 4)}
-        self.assertEqual(rules.three_day(daily, TODAY), (2, 3))
-        self.assertIsNone(rules.three_day(daily, TODAY + timedelta(1)))
+        self.assertEqual(rules.conditions(daily, TODAY), (2, 3, 2))
+        self.assertIsNone(rules.conditions(daily, TODAY + timedelta(1)))
+
+    def test_big_swell_arriving_on_the_day_counts_as_big(self):
+        self.assertEqual(rules.group(-3, 1.5, 1.8), ('easterly', 'small'))
+        self.assertEqual(rules.group(-3, 1.5, 2.7), ('easterly', 'big'))
+        self.assertTrue(rules.arriving(1.5, 2.7))
+        self.assertFalse(rules.arriving(2.6, 2.7))   # already big: nothing new arriving
+        self.assertFalse(rules.arriving(2.48, 2.5))  # big today, but it has been about that for days
 
 
 def hourly(days, **columns):
@@ -107,7 +114,7 @@ class OutlookTest(TestCase):
     def test_headline_names_the_best_days_and_their_range(self):
         fair = [2, 4, 5, 6, 8, 9, 10, 12]          # 4 of 8 were 8 m+
         good = [6, 8, 9, 10, 12, 14, 15, 20]       # 7 of 8
-        days = [Day(TODAY + timedelta(k), 0, 1, good if k in (2, 3) else fair) for k in range(7)]
+        days = [Day(TODAY + timedelta(k), 0, 1, 1, good if k in (2, 3) else fair) for k in range(7)]
         self.assertEqual(Week(days, timezone.now()).headline, 'Best: Mon–Tue. Expect 9–14 m')
         days[0].visibilities = good
         self.assertEqual(Week(days, timezone.now()).headline, 'Best: today, Mon, Tue. Expect 9–14 m')

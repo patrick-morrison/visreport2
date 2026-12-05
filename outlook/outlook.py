@@ -39,7 +39,7 @@ def past_reports(history):
     """Visibility of each past river-mouth report, per group of conditions."""
     reports = {}
     for when, visibility in Report.objects.filter(site__in=rules.RIVER_MOUTH).values_list('date', 'visibility'):
-        conditions = rules.three_day(history, timezone.localtime(when).date())
+        conditions = rules.conditions(history, timezone.localtime(when).date())
         if conditions:
             reports.setdefault(rules.group(*conditions), []).append(visibility)
     return reports
@@ -50,7 +50,12 @@ class Day:
     date: object
     wind: float
     swell: float
+    swell_today: float
     visibilities: list
+
+    @property
+    def arriving(self):
+        return rules.arriving(self.swell, self.swell_today)
 
     @property
     def counts(self):
@@ -87,7 +92,7 @@ class Day:
 
     @property
     def group(self):
-        return rules.group(self.wind, self.swell)
+        return rules.group(self.wind, self.swell, self.swell_today)
 
 
 @dataclass
@@ -119,6 +124,7 @@ class Week:
             'days': [{
                 'date': d.date.isoformat(), 'range': d.range, 'counts': d.counts, 'reports': d.reports,
                 'quality': d.quality, 'wind': d.wind_words, 'swell': round(d.swell, 1),
+                'swell_today': round(d.swell_today, 1), 'arriving': d.arriving,
             } for d in self.days],
         }
 
@@ -148,7 +154,7 @@ def week(today=None, max_age=timedelta(hours=24)):
     reports = past_reports(history)
     days = []
     for k in range(7):
-        conditions = rules.three_day(calibrated, today + timedelta(days=k))
+        conditions = rules.conditions(calibrated, today + timedelta(days=k))
         if conditions is None:
             return None
         days.append(Day(today + timedelta(days=k), *conditions, reports.get(rules.group(*conditions), [])))

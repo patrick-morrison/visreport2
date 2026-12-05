@@ -55,19 +55,29 @@ def likely_range(visibilities, min_reports=8):
     return int(low + 0.5), int(high + 0.5)
 
 
-def three_day(daily, day):
-    """Mean of (wind, swell) over `day` and the two days before, or None if any is missing."""
+def conditions(daily, day):
+    """(3-day mean wind, 3-day mean swell, swell on the day) from daily values, or None if a day is missing."""
     rows = [daily.get(day - timedelta(days=k)) for k in range(3)]
     if None in rows:
         return None
-    return (sum(r[0] for r in rows) / 3, sum(r[1] for r in rows) / 3)
+    return sum(r[0] for r in rows) / 3, sum(r[1] for r in rows) / 3, rows[0][1]
 
 
-def group(wind, swell):
-    """The group a day belongs to, e.g. ('easterly', 'small')."""
+def group(wind, swell, swell_today=None):
+    """The group a day belongs to, e.g. ('easterly', 'small').
+
+    Big swell arriving on the day counts as big, even after calm days: it stirs the water at once.
+    """
     small, big = SWELL_CUTS
+    if swell_today is not None and swell_today >= big:
+        swell = max(swell, big)
     size = 'small' if swell < small else 'medium' if swell < big else 'big'
     return ('easterly' if wind < EASTERLY else 'not easterly', size)
+
+
+def arriving(swell, swell_today, jump=0.25):
+    """True when big swell arrives on the day: big today, and clearly up on the 3 days before."""
+    return swell < SWELL_CUTS[1] <= swell_today and swell_today - swell >= jump
 
 
 def wind_words(wind):
