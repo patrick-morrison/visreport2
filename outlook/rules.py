@@ -20,6 +20,7 @@ SWELL_CUTS = (2.12, 2.49)   # 3-day mean offshore swell (m): small | medium | bi
 # Same colour bands as the report table (table-danger, -warning, -success, -primary).
 BANDS = ('under 3 m', '3–7 m', '8–15 m', '16 m+')
 GOOD = 8                    # "good" means 8 m or better
+GREAT = 15                  # the really good days: 15 m or better
 
 
 def band(visibility):
@@ -53,6 +54,18 @@ def likely_range(visibilities, min_reports=8):
         return None
     low, _, high = statistics.quantiles(visibilities, n=4, method='inclusive')
     return int(low + 0.5), int(high + 0.5)
+
+
+def great_days(visibilities):
+    """How many reports were 15 m or better."""
+    return sum(v >= GREAT for v in visibilities)
+
+
+def top_of_range(visibilities, min_reports=8):
+    """What 1 day in 10 beat, in whole metres. None if too few reports."""
+    if len(visibilities) < min_reports:
+        return None
+    return int(statistics.quantiles(visibilities, n=10, method='inclusive')[-1] + 0.5)
 
 
 def conditions(daily, day):

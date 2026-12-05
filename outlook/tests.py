@@ -34,6 +34,14 @@ class RulesTest(TestCase):
         self.assertEqual(rules.likely_range([1, 2, 3, 4, 5, 6, 7, 8]), (3, 6))
         self.assertIsNone(rules.likely_range([10, 12]))
 
+    def test_the_really_good_days(self):
+        v = [5, 8, 8, 9, 10, 12, 14, 15, 16, 20]
+        self.assertEqual(rules.great_days(v), 3)
+        self.assertEqual(rules.top_of_range(v), 16)
+        day = Day(TODAY, -3, 1.5, 1.5, v)
+        self.assertTrue(day.often_great)                       # 3 of 10
+        self.assertFalse(Day(TODAY, -3, 1.5, 1.5, v[:8]).often_great)   # 1 of 8
+
     def test_quality(self):
         self.assertEqual([rules.quality(p) for p in (None, 10, 35, 59, 60)], ['poor', 'poor', 'fair', 'fair', 'good'])
 
@@ -115,9 +123,11 @@ class OutlookTest(TestCase):
         fair = [2, 4, 5, 6, 8, 9, 10, 12]          # 4 of 8 were 8 m+
         good = [6, 8, 9, 10, 12, 14, 15, 20]       # 7 of 8
         days = [Day(TODAY + timedelta(k), 0, 1, 1, good if k in (2, 3) else fair) for k in range(7)]
-        self.assertEqual(Week(days, timezone.now()).headline, 'Best: Mon–Tue. Expect 9–14 m')
+        self.assertEqual(Week(days, timezone.now()).headline,
+                         'Best: Mon–Tue. Expect 9–14 m, and 1 in 4 days like this were 15 m+')
         days[0].visibilities = good
-        self.assertEqual(Week(days, timezone.now()).headline, 'Best: today, Mon, Tue. Expect 9–14 m')
+        self.assertEqual(Week(days, timezone.now()).headline,
+                         'Best: today, Mon, Tue. Expect 9–14 m, and 1 in 4 days like this were 15 m+')
 
     def test_no_outlook_when_forecast_is_stale(self):
         Conditions.objects.filter(source=Conditions.FORECAST).update(updated=timezone.now() - timedelta(days=2))

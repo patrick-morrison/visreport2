@@ -66,6 +66,19 @@ class Day:
         return rules.likely_range(self.visibilities)
 
     @property
+    def great(self):
+        return rules.great_days(self.visibilities)
+
+    @property
+    def top(self):
+        return rules.top_of_range(self.visibilities)
+
+    @property
+    def often_great(self):
+        """At least 1 in 5 similar days were 15 m or better."""
+        return self.reports >= 8 and self.great * 5 >= self.reports
+
+    @property
     def good(self):
         return rules.share_good(self.counts)
 
@@ -110,6 +123,8 @@ class Week:
         top = self.best[0]
         every_day = len(self.best) == len(self.days)
         expect = f'. Expect {top.range[0]}–{top.range[1]} m' if top.range else ''
+        if top.range and top.often_great:
+            expect += f', and 1 in {round(top.reports / top.great)} days like this were {rules.GREAT} m+'
         if top.quality == 'good':
             return ('Good all week' if every_day else f'Best: {_span(self.best, today=self.days[0].date)}') + expect
         if top.quality == 'fair':
@@ -125,6 +140,7 @@ class Week:
                 'date': d.date.isoformat(), 'range': d.range, 'counts': d.counts, 'reports': d.reports,
                 'quality': d.quality, 'wind': d.wind_words, 'swell': round(d.swell, 1),
                 'swell_today': round(d.swell_today, 1), 'arriving': d.arriving,
+                'great': d.great, 'top': d.top, 'often_great': d.often_great,
             } for d in self.days],
         }
 

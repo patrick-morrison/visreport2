@@ -405,6 +405,7 @@ svg.append("linearGradient")
                     'swell. Each day is matched to past days with similar wind and swell over the 3 days before it, ' +
                     'and big swell arriving on the day counts as big straight away, because it stirs the water at once. ' +
                     'The range is the middle half of what divers reported on those days, and the bar shows all of them. ' +
+                    '"Up to" marks days where at least 1 in 5 similar days were 15 m or better, and gives what 1 day in 10 beat. ' +
                     'Nothing is modelled. Every number comes from Vis.Report reports at North Mole, Port Beach, South ' +
                     'Fremantle and South Cottesloe. Wind and swell from ERA5 and Open-Meteo, updated ' +
                     d3.timeFormat('%-I %p %a')(new Date(outlook.updated)) + '.');
@@ -444,6 +445,10 @@ svg.append("linearGradient")
                     .attr('height', Math.max(2.5, h - 1.5)).attr('rx', 2).attr('fill', bandColours[i]);
                 cursor -= h;
             });
+            if (day.often_great && !day.arriving && day.top) {   // at least 1 in 5 similar days were 15 m+
+                g.append('text').attr('x', (x0 + x1) / 2).attr('y', 63).attr('text-anchor', 'middle')
+                    .style('font-size', '11px').attr('fill', '#084298').text('up to ' + day.top + ' m');
+            }
             if (day.arriving) {
                 g.append('text').attr('x', (x0 + x1) / 2).attr('y', 63).attr('text-anchor', 'middle')
                     .style('font-size', '11px').attr('fill', '#b02a37').text('swell ↑');
@@ -457,7 +462,8 @@ svg.append("linearGradient")
                           (day.arriving ? day.swell + ' m over 3 days, ' + day.swell_today + ' m arriving'
                                         : day.swell + ' m') + '<br>' +
                           (day.arriving ? '<b style="color:#b02a37">Big swell arrives that day</b>, so it is matched with big-swell days.<br>' : '') +
-                          day.reports + ' similar days: ' + counts + '</span>')
+                          day.reports + ' similar days: ' + counts +
+                          (day.great ? '<br>15 m+ on ' + day.great + ' of them' : '') + '</span>')
                     .style('top', (event.clientY - 110) + 'px').style('left', (event.clientX - 100) + 'px');
             };
             g.append('rect').attr('x', x0).attr('y', 0).attr('width', x1 - x0).attr('height', 64).attr('fill', 'transparent')
