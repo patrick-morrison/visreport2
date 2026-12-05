@@ -418,12 +418,12 @@ svg.append("linearGradient")
         var parseDay = d3.timeParse('%Y-%m-%d');
         var top = height + 36;
 
-        graphHeight = 258;
+        graphHeight = 278;
         d3.select('#wind_plot svg').attr('viewBox', '0 0 700 ' + graphHeight);
         applyGraphView(graphScrolled);
 
         var lane = svg.append('g').attr('class', 'vis-lane').attr('transform', 'translate(0,' + top + ')');
-        lane.append('text').attr('x', -8).attr('y', 18).attr('text-anchor', 'end')
+        lane.append('text').attr('x', -8).attr('y', 12).attr('text-anchor', 'end')
             .style('font-size', '12px').attr('fill', '#6c757d').text('vis');
 
         days.forEach(function(day) {
@@ -434,16 +434,18 @@ svg.append("linearGradient")
             g.append('text').attr('x', (x0 + x1) / 2).attr('y', 12).attr('text-anchor', 'middle')
                 .style('font-size', '13px').style('font-weight', 700).attr('fill', rangeColours[day.quality])
                 .text(day.range ? day.range[0] + '–' + day.range[1] + ' m' : '–');
-            var total = d3.sum(day.counts), cursor = x0;
+            // An upright bar of the matching past days, worst at the bottom: higher is clearer.
+            // (Not horizontal, which would read as the course of the day.)
+            var total = d3.sum(day.counts), barH = 32, barW = 15, cx = (x0 + x1) / 2, cursor = 18 + barH;
             day.counts.forEach(function(n, i) {
                 if (!n) return;
-                var w = (x1 - x0) * n / total;
-                g.append('rect').attr('x', cursor).attr('y', 19).attr('width', Math.max(3, w - 2)).attr('height', 8)
-                    .attr('rx', 2).attr('fill', bandColours[i]);
-                cursor += w;
+                var h = barH * n / total;
+                g.append('rect').attr('x', cx - barW / 2).attr('y', cursor - h + 0.75).attr('width', barW)
+                    .attr('height', Math.max(2.5, h - 1.5)).attr('rx', 2).attr('fill', bandColours[i]);
+                cursor -= h;
             });
             if (day.arriving) {
-                g.append('text').attr('x', (x0 + x1) / 2).attr('y', 42).attr('text-anchor', 'middle')
+                g.append('text').attr('x', (x0 + x1) / 2).attr('y', 63).attr('text-anchor', 'middle')
                     .style('font-size', '11px').attr('fill', '#b02a37').text('swell ↑');
             }
             var counts = day.counts.map(function(n, i) { return n ? n + ' ' + bands[i] : null; }).filter(Boolean).join(' · ');
@@ -458,7 +460,7 @@ svg.append("linearGradient")
                           day.reports + ' similar days: ' + counts + '</span>')
                     .style('top', (event.clientY - 110) + 'px').style('left', (event.clientX - 100) + 'px');
             };
-            g.append('rect').attr('x', x0).attr('y', 0).attr('width', x1 - x0).attr('height', 30).attr('fill', 'transparent')
+            g.append('rect').attr('x', x0).attr('y', 0).attr('width', x1 - x0).attr('height', 64).attr('fill', 'transparent')
                 .on('mouseover', show).on('click', show)
                 .on('mouseout', function() { Tooltip.style('opacity', 0); });
         });
