@@ -8,6 +8,7 @@ reported on past days in the same group.
 Analysis and cut-offs: github.com/patrick-morrison/vispredict26 (FINDINGS.md).
 Cut-offs were set on ERA5 daily means at 32S 115E (swell) and 32S 115.25E (wind).
 """
+import statistics
 from datetime import timedelta
 
 # North Mole, Port Beach, South Fremantle and South Cottesloe share one rule.
@@ -46,6 +47,14 @@ def share_good(counts):
     return round(100 * (counts[2] + counts[3]) / n) if n else None
 
 
+def likely_range(visibilities, min_reports=8):
+    """The middle half of what divers reported, in whole metres, e.g. (8, 14). None if too few reports."""
+    if len(visibilities) < min_reports:
+        return None
+    low, _, high = statistics.quantiles(visibilities, n=4, method='inclusive')
+    return int(low + 0.5), int(high + 0.5)
+
+
 def three_day(daily, day):
     """Mean of (wind, swell) over `day` and the two days before, or None if any is missing."""
     rows = [daily.get(day - timedelta(days=k)) for k in range(3)]
@@ -63,7 +72,14 @@ def group(wind, swell):
 
 def wind_words(wind):
     if wind < EASTERLY:
-        return 'easterly'
+        return 'easterlies'
     if wind > -EASTERLY:
-        return 'westerly'
-    return 'light or mixed'
+        return 'westerlies'
+    return 'light or mixed winds'
+
+
+def quality(share):
+    """How a day's chance of 8 m+ reads: good (most days were), fair (about half), poor."""
+    if share is None or share < 35:
+        return 'poor'
+    return 'good' if share >= 60 else 'fair'

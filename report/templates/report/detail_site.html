@@ -16,19 +16,6 @@
 {% include "weather/site_weather_display.html" %} 
 <p>
 <small class="text-muted" id="graph-guide">Guide: <span style="color:green">green good,</span> <span style="color:red">red bad.</span> Arrows wind, line swell.</small><br>
-{% if has_outlook %}
-<div id="outlook" class="my-3">
-  <div class="spinner-border spinner-border-sm text-secondary" role="status"></div>
-  <small class="text-muted ms-1">Working out the week ahead…</small>
-</div>
-<script>
-  // Load the outlook after the page has drawn; remove the placeholder if there is nothing to show.
-  fetch("{% url 'outlook' site.slug %}")
-    .then(r => r.status === 200 ? r.text() : '')
-    .then(html => html ? document.getElementById('outlook').innerHTML = html : document.getElementById('outlook').remove())
-    .catch(() => document.getElementById('outlook').remove());
-</script>
-{% endif %}
 <div id="best_times"></div>
 <a href="{%url 'siteweatheredit' site.weather.slug %}" class="btn btn-success btn-sm">Click here to see weather details</a>
 </p>

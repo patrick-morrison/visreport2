@@ -9,7 +9,7 @@ from django.utils import timezone
 from report.models import Region, Report, Site
 from . import rules, sources
 from .models import Conditions
-from .outlook import offset, past_counts, store, week
+from .outlook import Day, Week, offset, past_reports, store, week
 
 PERTH = ZoneInfo('Australia/Perth')
 TODAY = date(2026, 12, 5)
@@ -29,6 +29,13 @@ class RulesTest(TestCase):
         self.assertEqual(rules.group(-3, 1.8), ('easterly', 'small'))
         self.assertEqual(rules.group(-2, 2.12), ('not easterly', 'medium'))
         self.assertEqual(rules.group(4, 2.49), ('not easterly', 'big'))
+
+    def test_likely_range_is_the_middle_half(self):
+        self.assertEqual(rules.likely_range([1, 2, 3, 4, 5, 6, 7, 8]), (3, 6))
+        self.assertIsNone(rules.likely_range([10, 12]))
+
+    def test_quality(self):
+        self.assertEqual([rules.quality(p) for p in (None, 10, 35, 59, 60)], ['poor', 'poor', 'fair', 'fair', 'good'])
 
     def test_three_day_needs_all_three_days(self):
         daily = {TODAY: (1, 2), TODAY - timedelta(1): (2, 3), TODAY - timedelta(2): (3, 4)}
@@ -84,9 +91,9 @@ class OutlookTest(TestCase):
         self.assertIsNone(offset(history, forecast))
         self.assertEqual(offset(history, forecast, min_days=1), (1, 0.5))
 
-    def test_past_counts_use_river_mouth_reports_only(self):
+    def test_past_reports_are_river_mouth_only(self):
         history = {c.date: (c.wind, c.swell) for c in Conditions.objects.filter(source=Conditions.HISTORY)}
-        self.assertEqual(past_counts(history), {('easterly', 'small'): [0, 1, 3, 0]})
+        self.assertEqual(past_reports(history), {('easterly', 'small'): [12, 10, 9, 5]})
 
     def test_week_is_calibrated_to_history(self):
         with mock.patch.object(timezone, 'localdate', return_value=TODAY):
@@ -94,7 +101,16 @@ class OutlookTest(TestCase):
         self.assertEqual(len(outlook.days), 7)
         self.assertAlmostEqual(outlook.days[0].swell, 1.5)        # 2.0 forecast minus 0.5 offset: still small swell
         self.assertEqual(outlook.days[0].good, 75)
-        self.assertEqual(outlook.headline, 'Best: Sat–Fri. Expect 8 m+')
+        self.assertIsNone(outlook.days[0].range)                 # 4 reports: too few for a range
+        self.assertEqual(outlook.headline, 'Good all week')
+
+    def test_headline_names_the_best_days_and_their_range(self):
+        fair = [2, 4, 5, 6, 8, 9, 10, 12]          # 4 of 8 were 8 m+
+        good = [6, 8, 9, 10, 12, 14, 15, 20]       # 7 of 8
+        days = [Day(TODAY + timedelta(k), 0, 1, good if k in (2, 3) else fair) for k in range(7)]
+        self.assertEqual(Week(days, timezone.now()).headline, 'Best: Mon–Tue. Expect 9–14 m')
+        days[0].visibilities = good
+        self.assertEqual(Week(days, timezone.now()).headline, 'Best: today, Mon, Tue. Expect 9–14 m')
 
     def test_no_outlook_when_forecast_is_stale(self):
         Conditions.objects.filter(source=Conditions.FORECAST).update(updated=timezone.now() - timedelta(days=2))
@@ -104,9 +120,10 @@ class OutlookTest(TestCase):
         Conditions.objects.filter(source=Conditions.HISTORY).delete()
         self.assertIsNone(week(today=TODAY))
 
-    def test_block_and_placeholder(self):
+    def test_json_for_the_graph(self):
         with mock.patch.object(timezone, 'localdate', return_value=TODAY):
-            response = self.client.get('/outlook/NMF')
-        self.assertContains(response, 'Expect 8 m+')
-        self.assertContains(response, '4 past days like this')
-        self.assertEqual(self.client.get('/outlook/RNN').status_code, 204)
+            data = self.client.get('/outlook/NMF.json').json()
+        self.assertEqual(data['headline'], 'Good all week')
+        self.assertEqual(len(data['days']), 7)
+        self.assertEqual(data['days'][0]['counts'], [0, 1, 3, 0])
+        self.assertEqual(self.client.get('/outlook/RNN.json').status_code, 204)

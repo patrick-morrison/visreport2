@@ -1,16 +1,13 @@
-from django.http import HttpResponse
-from django.shortcuts import render
+from django.http import HttpResponse, JsonResponse
 
 from . import rules
 from .outlook import week
 
 
-def outlook_block(request, slug):
-    """The outlook as an HTML fragment, loaded into the site page after it renders.
-
-    204 (nothing to show) for sites without a rule, or when the forecast is stale.
-    """
+def outlook_json(request, slug):
+    """The week ahead for the site's weather graph, or 204 if there is nothing to show
+    (a site without a rule, or a forecast that is stale or can't be checked)."""
     outlook = week() if slug in rules.RIVER_MOUTH else None
     if outlook is None:
         return HttpResponse(status=204)
-    return render(request, 'outlook/week.html', {'week': outlook})
+    return JsonResponse(outlook.as_dict())
