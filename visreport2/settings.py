@@ -29,6 +29,7 @@ SESSION_COOKIE_AGE = 12096000
 INSTALLED_APPS = [
     'report',
     'weather',
+    'outlook',
     'django.contrib.admin',
     'django.contrib.auth',
     'django.contrib.contenttypes',

@@ -44,7 +44,7 @@ class Site(models.Model):
         except:
             return {'recent' : 'None'}
     def reports(self):
-        return Report.objects.filter(site=self.pk)
+        return Report.objects.filter(site=self.pk).select_related('user')
     def nreports(self):
         return Report.objects.filter(site=self.pk).count()
     def weather(self):

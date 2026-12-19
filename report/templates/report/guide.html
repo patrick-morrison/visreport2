@@ -140,7 +140,9 @@
                      </small></i></a>
                     - @{{report.user}} {{report.since}}</li>
                 {% empty %}
-                <li><span class="text-muted">No reports this week.</span></li>
+                <li><span class="text-muted">No reports this week.</span>
+                    {% if user.is_authenticated %}<a class="link-success" href="{%url 'home'%}">Please make one!</a>
+                    {% else %}<a class="link-success" href="{%url 'login'%}">Log in to make one.</a>{% endif %}</li>
                 {% endfor %}
                     </ul>
         <p><a class="link-dark" href = "{%url 'list'%}">See the full list here</a>, or view <a class="link-dark" href = "{%url 'home'%}">the map</a> below.</p>

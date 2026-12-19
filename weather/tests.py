@@ -1,3 +1,46 @@
-from django.test import TestCase
+import csv
+import io
+from datetime import datetime, timedelta
 
-# Create your tests here.
+from django.test import TestCase
+from django.utils import timezone
+
+from report.models import Region, Site
+from .models import SiteWeather
+from .scores import hourly_scores, rough_days
+
+START = datetime(2026, 12, 5)
+
+
+def forecast(hours, wind, swell):
+    """A WillyWeather-shaped forecast: wind(h) -> (km/h, direction), swell(h) -> metres."""
+    times = [(START + timedelta(hours=h)).strftime('%Y-%m-%d %H:%M:%S') for h in range(hours)]
+    return {'forecasts': {
+        'wind': {'days': [{'entries': [{'dateTime': t, 'speed': wind(h)[0], 'direction': wind(h)[1], 'directionText': 'X'}
+                                       for h, t in enumerate(times)]}]},
+        'swell': {'days': [{'entries': [{'dateTime': t, 'height': swell(h), 'period': 10, 'direction': 250, 'directionText': 'W'}
+                                        for h, t in enumerate(times)]}]}}}
+
+
+class ScoresTest(TestCase):
+    def setUp(self):
+        region = Region.objects.create(slug='perth', name='Perth', date_added=START.date(),
+                                       location={'type': 'Polygon', 'coordinates': [[[115, -32], [116, -32], [116, -31], [115, -32]]]})
+        site = Site.objects.create(slug='NMF', name='North Mole', date_added=START.date(), region1=region,
+                                   location={'type': 'Point', 'coordinates': [115.74, -32.05]})
+        # day 1 calm, day 2 a strong westerly with big swell
+        self.weather = SiteWeather.objects.create(
+            site=site, slug='nmf', weather_updated=timezone.now(), swell_marginal=1.2, swell_max=1.8,
+            weather=forecast(48, wind=lambda h: (8 + h % 7 * 6, (h * 37) % 360) if h < 24 else (45, 270),
+                             swell=lambda h: 0.9 + (h % 5) * 0.2 if h < 24 else 3.0))
+
+    def test_scores_match_the_weather_graph(self):
+        graph = {r['time']: int(float(r['total_score']))
+                 for r in csv.DictReader(io.StringIO(self.client.get('/sites_weather/nmf/weather_csv/').content.decode()))
+                 if r['total_score'] != ''}
+        mine = dict(hourly_scores(self.weather))
+        self.assertEqual(len(mine), 48)
+        self.assertEqual(mine, graph)
+
+    def test_rough_days_are_mostly_bad_daylight(self):
+        self.assertEqual(rough_days(self.weather), {'2026-12-06'})

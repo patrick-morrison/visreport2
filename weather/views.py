@@ -14,12 +14,26 @@ import requests
 import io
 from django.conf import settings
 from djgeojson.fields import PointField
+from outlook.outlook import archive_willyweather, week
+from outlook.models import Switch
+from outlook.views import rough_days_for
+from outlook.rules import previewing, water_body
 
 # Create your views here.
 
 class site_weather_edit(generic.DetailView):
     model = SiteWeather
     template_name = 'weather/site_weather_edit.html'
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        if water_body(self.object.site.slug) is not None and previewing(self.request):
+            try:
+                context['outlook'] = (week(rough=rough_days_for(self.object.site.slug), site=self.object.site.slug)
+                                      if Switch.is_on() else None)
+            except Exception:   # e.g. before the migration has run: the page shows without it
+                context['outlook'] = None
+        return context
     def post(self, request, *args, **kwargs):
             siteweather = get_object_or_404(SiteWeather, slug=self.kwargs['slug'])
             siteweather.wind = request.POST['wind']
@@ -64,7 +78,7 @@ def weather_csv(request, slug):
     weather = pd.merge(
     wind_data,
      swell_data, how="left", on=['dateTime']
-     ).fillna(method="ffill")
+     ).ffill()
 
     def clamp(n, maxn=15):
         return max(min(maxn, n), 0)
@@ -209,3 +223,4 @@ def update_weather(slug):
     site_weather.weather_station = f'Station {id}: {name}'
     site_weather.weather_updated = timezone.now()
     site_weather.save()
+    archive_willyweather(site.slug, weather_json)   # kept for the visibility outlook

@@ -10,6 +10,7 @@ from .forms import *
 from django.contrib.auth import authenticate, login
 from django.contrib.auth.models import User
 from django.utils import timezone
+from outlook.rules import previewing, water_body
 
 
 # Create your views here.
@@ -24,6 +25,11 @@ class detail_site(FormMixin, generic.DetailView):
     model = Site
     form_class = ReportForm
     template_name = 'report/detail_site.html'
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['has_outlook'] = water_body(self.object.slug) is not None and previewing(self.request)
+        return context
     def post(self, request, *args, **kwargs):
         filled_form = ReportForm(request.POST)
         if filled_form.is_valid():
@@ -44,14 +50,14 @@ class list_reports(generic.ListView):
     template_name = "report/list_reports.html"
         
     def get_queryset(self):
-        return Report.objects.exclude(site__region1='newcastle')
+        return Report.objects.exclude(site__region1='newcastle').select_related('site', 'user')
 
 class guide(generic.ListView):
     model = Report
     template_name = "report/guide.html"
     def get_queryset(self):
         seven_day_before = timezone.now() - timedelta(days=7)
-        recent_reports = Report.objects.filter(date__gte=seven_day_before)
+        recent_reports = Report.objects.filter(date__gte=seven_day_before).select_related('site', 'user')
         recent_reports = recent_reports.exclude(site__region1='newcastle')
         return recent_reports
 
