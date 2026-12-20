@@ -32,7 +32,6 @@ body.colourblind { --vis-b0: #f3c4b6; --vis-b1: #fbe1c8; --vis-b2: #c5dcf0; --vi
   padding: 10px 12px; font-size: 14px; line-height: 1.35; color: #212529; text-align: left; }
 .lane-tip .head { display: flex; justify-content: space-between; gap: 12px; font-size: 15px; }
 .lane-tip .sub { color: #6c757d; margin-top: 3px; }
-.lane-tip .warn { color: #b02a37; margin-top: 4px; }
 .lane-tip .great { color: #084298; margin-top: 6px; font-weight: 600; }
 .lane-tip table { margin-top: 4px; width: 100%; font-variant-numeric: tabular-nums; }
 .lane-tip td { padding: 1px 0; }
@@ -452,12 +451,12 @@ svg.append("linearGradient")
             return '<tr><td><span class="sw" style="background:' + band[1] + '"></span>' + band[0] + '</td><td>' + day.counts[i] + '</td></tr>';
         }).join('');
         var swell = day.arriving ? 'swell ' + day.swell + ' → ' + day.swell_today + ' m' : 'swell ' + day.swell + ' m';
+        var conditions = [day.rough && 'Rough', day.arriving && 'Big swell arriving'].filter(Boolean).join(' · ');
         laneTip.html(
             '<div class="head"><b>' + d3.timeFormat('%a %-d')(start) + '</b>' +
             (day.range ? '<b class="vq-' + day.quality + '">' + day.range[0] + '–' + day.range[1] + ' m</b>' : '') + '</div>' +
             '<div class="sub">' + day.wind + ' · ' + swell + '</div>' +
-            (day.rough ? '<div class="warn">Rough: the graph rates most of this day bad for diving</div>' : '') +
-            (day.arriving ? '<div class="warn">Big swell arriving: counted as a big-swell day</div>' : '') +
+            (conditions ? '<div class="sub">' + conditions + '</div>' : '') +
             '<div class="sub">' + day.reports + ' similar days:</div>' +
             '<table>' + rows + '</table>' +
             (day.great ? '<div class="great">' + day.great + ' were 15 m+</div>' : ''))
