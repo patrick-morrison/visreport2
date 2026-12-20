@@ -40,16 +40,22 @@ class EmailLoginTests(TestCase):
         for user in [other, self.user]:
             link = links[user.username]
             browser = Client(enforce_csrf_checks=True)
-            page = browser.get(link)
+            first = browser.get(link, secure=True)
+            self.assertEqual(first['Referrer-Policy'], 'no-referrer')
+            clean = first.url
+            self.assertNotIn('login:', clean)
+            page = browser.get(clean, secure=True)
+            self.assertContains(page, 'navbar-brand')
             self.assertContains(page, user.username)
-            self.assertEqual(page['Referrer-Policy'], 'no-referrer')
+            self.assertEqual(page['Referrer-Policy'], 'same-origin')
             self.assertIn('no-store', page['Cache-Control'])
             self.assertNotIn('_auth_user_id', browser.session)
-            self.assertEqual(browser.post(link).status_code, 403)
-            result = browser.post(link, {'csrfmiddlewaretoken': browser.cookies['csrftoken'].value})
+            self.assertEqual(browser.post(clean, secure=True, HTTP_ORIGIN='https://testserver').status_code, 403)
+            result = browser.post(clean, {'csrfmiddlewaretoken': browser.cookies['csrftoken'].value},
+                                  secure=True, HTTP_ORIGIN='https://testserver')
             self.assertRedirects(result, '/', fetch_redirect_response=False)
             self.assertEqual(browser.session['_auth_user_id'], str(user.pk))
-            self.assertContains(self.client.post(link), 'already used')
+            self.assertContains(self.client.get(link, follow=True), 'already used')
             self.assertNotIn('_auth_user_id', self.client.session)
 
     def test_generic_response_and_cooldown(self):
@@ -71,13 +77,13 @@ class EmailLoginTests(TestCase):
         with patch('django.core.signing.time.time', return_value=1000000000):
             self.request_email()
         link = self.links()['diver']
-        self.assertContains(self.client.post(link), 'expired')
+        self.assertContains(self.client.get(link, follow=True), 'expired')
         with patch('django.core.signing.time.time', return_value=1000000010):
-            self.assertContains(self.client.post(link.replace('login:', 'wrong:')), 'invalid')
+            self.assertContains(self.client.get(link.replace('login:', 'wrong:'), follow=True), 'invalid')
             for field, value in [('email', 'new@example.org'), ('password', 'changed'),
                                  ('is_active', False), ('is_staff', True)]:
                 User.objects.filter(pk=self.user.pk).update(**{field: value})
-                self.assertContains(self.client.post(link), 'invalid')
+                self.assertContains(self.client.get(link, follow=True), 'invalid')
                 self.user.save()
         self.assertNotIn('_auth_user_id', self.client.session)
 
@@ -86,7 +92,7 @@ class EmailLoginTests(TestCase):
         self.assertContains(self.client.get(reverse('login')), 'Email me a login link')
         result = self.client.post(reverse('login'), {'username': 'DIVER', 'password': 'original'})
         self.assertRedirects(result, '/', fetch_redirect_response=False)
-        self.assertContains(Client().post(self.links()['diver']), 'invalid')
+        self.assertContains(Client().get(self.links()['diver'], follow=True), 'invalid')
 
 
 class ConcurrentLoginTests(TransactionTestCase):
@@ -99,8 +105,10 @@ class ConcurrentLoginTests(TransactionTestCase):
 
         def redeem():
             try:
+                browser = Client()
+                clean = browser.get(url).url
                 ready.wait(timeout=5)
-                return Client().post(url).status_code
+                return browser.post(clean).status_code
             finally:
                 connections.close_all()
 

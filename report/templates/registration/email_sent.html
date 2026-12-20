@@ -3,6 +3,7 @@
 <div class="container py-4">
   <h2>Check your email</h2>
   <p>If that address matches an eligible account, you’ll receive a login link for each username. Links expire in 15 minutes.</p>
+  <p>Staff and admin accounts use <a href="{% url 'login' %}">password login</a>.</p>
   <p>Check your spam folder or <a href="{% url 'login' %}">try again</a> after a minute.</p>
 </div>
 {% endblock %}

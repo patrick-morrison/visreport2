@@ -53,6 +53,7 @@ def request_link(request):
                     body = 'Choose your Vis Report account. Each link works once for 15 minutes.\n\n'
                     body += '\n\n'.join(links)
                     body += '\n\nIf you didn’t request this email, you can ignore it.'
+                    body += '\nStaff and admin accounts use password login.'
                     _mailer.submit(_send, recipient, body)
     return render(request, 'registration/email_sent.html')
 
@@ -62,6 +63,10 @@ def request_link(request):
 @transaction.atomic
 def confirm(request, pk, token):
     # Mail scanners can follow GETs. Only a confirmed POST consumes the link.
+    key = f'email-login:{pk}'
+    opening = token != 'confirm'
+    if not opening:
+        token = request.session.get(key, '')
     users = User.objects.filter(is_active=True, is_staff=False, is_superuser=False)
     if request.method == 'POST':
         users = users.select_for_update()
@@ -74,10 +79,15 @@ def confirm(request, pk, token):
             user = None
     else:
         user = None
+    if opening:
+        # Keep credentials out of the page URL before loading site assets or analytics.
+        if user:
+            request.session[key] = token
+        response = redirect('email_confirm', pk=pk if user else 0, token='confirm')
+        response['Referrer-Policy'] = 'no-referrer'
+        return response
     if user and request.method == 'POST':
+        request.session.pop(key, None)
         login(request, user)
-        response = redirect('home')
-    else:
-        response = render(request, 'registration/email_confirm.html', {'account': user})
-    response['Referrer-Policy'] = 'no-referrer'
-    return response
+        return redirect('home')
+    return render(request, 'registration/email_confirm.html', {'account': user})

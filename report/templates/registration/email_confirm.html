@@ -1,22 +1,18 @@
-<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Log in to Vis Report</title>
-  <style>
-    body { font: 1.1rem/1.5 system-ui, sans-serif; margin: 10vh auto; max-width: 26rem; padding: 1rem; color: #212529; overflow-wrap: anywhere }
-    button { background: #0d6efd; color: white; border: 0; border-radius: .3rem; padding: .6rem 1rem; font: inherit; cursor: pointer }
-  </style>
-</head>
-<body>
-  <h1>Vis Report</h1>
+{% extends 'report/base.html' %}
+{% block content %}
+<div class="container py-4">
   {% if account %}
-    <p>Log in as <strong>{{ account.username }}</strong>?</p>
-    <form method="post">{% csrf_token %}<button>Confirm login</button></form>
+    <h2>Confirm login</h2>
+    <p>Log in as <strong class="text-break">{{ account.username }}</strong>?</p>
+    <form method="post">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-primary">Log in</button>
+      <a href="{% url 'login' %}" class="link-secondary ms-2">Use another account</a>
+    </form>
   {% else %}
+    <h2>Login link unavailable</h2>
     <p>This link is invalid, expired or already used.</p>
-    <a href="{% url 'login' %}">Request another login link</a>
+    <a href="{% url 'login' %}" class="btn btn-primary">Request another link</a>
   {% endif %}
-</body>
-</html>
+</div>
+{% endblock %}
