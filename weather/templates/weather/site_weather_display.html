@@ -114,6 +114,7 @@ function toggleColorblind() {
     colorblindMode = !colorblindMode;
     localStorage.setItem('visreport-colorblind', colorblindMode ? '1' : '0');
     applyColorblind(colorblindMode);
+    if (typeof toggleMapColorblind === 'function') toggleMapColorblind();
 }
 
 // Restore saved preference
@@ -146,7 +147,8 @@ var svg = d3.select("#wind_plot")
 document.addEventListener('DOMContentLoaded', function() { applyGraphView(graphScrolled); });
 
 {% include "weather/load_forecast.js" %}
-var wind_data = loadForecast("{%url 'weather_csv' site.weather.slug %}").then(({data, cached}) => {
+{% firstof weather_slug siteweather.slug as forecast_slug %}
+var wind_data = loadForecast("{%url 'weather_csv' forecast_slug %}").then(({data, cached}) => {
 
 _graphData = data;
 
@@ -305,11 +307,11 @@ svg.append("linearGradient")
                     "graph_point_focus",
                     {
                         page: window.location.pathname,
-                        site: "{{site.slug}}",
+                        site: "{{site_slug}}",
                         time: a.time
                     },
                     {
-                        throttleKey: "site-weather-focus:{{site.slug}}:" + a.time,
+                        throttleKey: "site-weather-focus:{{site_slug}}:" + a.time,
                         throttleMs: 60000
                     }
                 );
@@ -339,7 +341,7 @@ svg.append("linearGradient")
         if (window.trackNavigation) {
             window.trackNavigation("graph_tap", {
                 page: window.location.pathname,
-                site: "{{site.slug}}",
+                site: "{{site_slug}}",
                 time: a.time
             });
         }
@@ -414,7 +416,7 @@ svg.append("linearGradient")
     // Each day shows the likely visibility (middle half of similar past days) over a bar of all of them.
     function drawOutlook() {
         drawLaneSkeleton();
-        fetch("{% url 'outlook_json' site.slug %}")
+        fetch("{% url 'outlook_json' site_slug %}")
             .then(function(r) { return r.status === 200 ? r.json() : null; })
             .catch(function() { return null; })
             .then(function(outlook) {
@@ -428,8 +430,8 @@ svg.append("linearGradient")
                 drawLane(outlook.days);
                 if (window.trackNavigation) {
                     window.trackNavigation("outlook_shown",
-                        { page: window.location.pathname, site: "{{site.slug}}", headline: outlook.headline },
-                        { throttleKey: "outlook-shown:{{site.slug}}", throttleMs: 60000 });
+                        { page: window.location.pathname, site: "{{site_slug}}", headline: outlook.headline },
+                        { throttleKey: "outlook-shown:{{site_slug}}", throttleMs: 60000 });
                 }
             });
     }
@@ -441,9 +443,9 @@ svg.append("linearGradient")
     function showLaneTip(event, day, start) {
         if (window.trackNavigation) {
             window.trackNavigation("outlook_day",
-                { page: window.location.pathname, site: "{{site.slug}}", date: day.date,
+                { page: window.location.pathname, site: "{{site_slug}}", date: day.date,
                   range: day.range ? day.range[0] + '-' + day.range[1] : '', rough: day.rough },
-                { throttleKey: "outlook-day:{{site.slug}}:" + day.date, throttleMs: 60000 });
+                { throttleKey: "outlook-day:{{site_slug}}:" + day.date, throttleMs: 60000 });
         }
         var rows = [3, 2, 1, 0].filter(function(i) { return day.counts[i]; }).map(function(i) {
             var band = tipBands[3 - i];

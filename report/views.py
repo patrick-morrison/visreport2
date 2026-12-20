@@ -62,6 +62,10 @@ class list_reports(generic.ListView):
 class guide(generic.ListView):
     model = Report
     template_name = "report/guide.html"
+
+    def get_context_data(self, **kwargs):
+        return super().get_context_data(has_outlook=previewing(self.request), **kwargs)
+
     def get_queryset(self):
         seven_day_before = timezone.now() - timedelta(days=7)
         recent_reports = Report.objects.filter(date__gte=seven_day_before).select_related('site', 'user')

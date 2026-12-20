@@ -14,7 +14,7 @@
 
 {%if site.weather %}
 <section id="weather-section" hidden>
-{% include "weather/site_weather_display.html" %} 
+{% include "weather/site_weather_display.html" with site_slug=site.slug weather_slug=site.weather.slug %}
 <p>
 <small class="text-muted" id="graph-guide">Guide: <span style="color:green">green good,</span> <span style="color:red">red bad.</span> Arrows wind, line swell.</small><br>
 <div id="best_times"></div>

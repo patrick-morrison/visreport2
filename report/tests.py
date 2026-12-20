@@ -72,6 +72,18 @@ class ReportPagesTest(TestCase):
 
 
 class GuideTest(TestCase):
+    def test_guide_previews_mettams_outlook(self):
+        plain = self.client.get('/guide')
+        preview = self.client.get('/guide?outlook=1')
+        for page in (plain, preview):
+            self.assertContains(page, '/sites_weather/met/weather_csv/', count=1)
+            self.assertContains(page, 'id="wind_plot"', count=1)
+        self.assertNotContains(plain, '/outlook/MET.json')
+        self.assertContains(preview, '/outlook/MET.json', count=1)
+        self.assertContains(preview, '/MET?outlook=1')
+        self.assertContains(preview, 'var graphHeight = 278')
+
+
     def test_no_reports_this_week_invites_one(self):
         page = self.client.get('/guide').content.decode()
         self.assertIn('No reports this week.', page)
