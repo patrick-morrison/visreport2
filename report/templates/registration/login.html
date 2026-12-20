@@ -1,28 +1,27 @@
-{% extends 'report/base.html' %}
+{% extends 'registration/auth_base.html' %}
 {% load widget_tweaks %}
-{% block content %}
-<div class="container py-4">
-  <h2>Login</h2>
-  <p>With an account you can add reports. <a href="{% url 'signup' %}">Sign up</a></p>
-  <div style="max-width: 400px">
-    <form method="post">
-      {% csrf_token %}
-      {{ form.non_field_errors }}
-      {% for field in form %}
-        {{ field.errors }}
-        {{ field.label_tag }}
-        {% render_field field class='form-control mb-2' %}
-      {% endfor %}
-      <button type="submit" id="login_button" class="btn btn-primary">Login</button>
-      <a href="{% url 'password_reset' %}" class="link-secondary ms-2">Forgot password?</a>
-    </form>
-    <hr>
-    <form method="post" action="{% url 'email_login' %}">
-      {% csrf_token %}
-      <label for="login-email">Or log in by email</label>
-      <input id="login-email" name="email" type="email" autocomplete="email" required maxlength="254" class="form-control mb-2">
-      <button class="btn btn-outline-primary">Email me a login link</button>
-    </form>
+{% block heading %}Log in to Vis.Report{% endblock %}
+{% block auth %}
+<form method="post">
+  {% csrf_token %}
+  {{ form.non_field_errors }}
+  <label for="{{ form.username.id_for_label }}">{{ form.username.label }}</label>
+  {% render_field form.username class='form-control mb-3' autocapitalize='none' spellcheck='false' %}
+  {{ form.username.errors }}
+  <div class="d-flex align-items-baseline justify-content-between">
+    <label for="{{ form.password.id_for_label }}">{{ form.password.label }}</label>
+    <a href="{% url 'password_reset' %}" class="small">Forgot password?</a>
   </div>
-</div>
+  {% render_field form.password class='form-control mb-3' %}
+  {{ form.password.errors }}
+  <button type="submit" id="login_button" class="btn btn-primary">Log in</button>
+</form>
+<div class="divider my-3 small">or log in by email</div>
+<form method="post" action="{% url 'email_login' %}">
+  {% csrf_token %}
+  <label for="login-email">Email address</label>
+  <input id="login-email" name="email" type="email" autocomplete="email" required maxlength="254" class="form-control mb-3">
+  <button class="btn btn-outline-primary">Email me a login link</button>
+</form>
+<p class="text-center mt-4">New to Vis.Report? <a href="{% url 'signup' %}">Create an account</a></p>
 {% endblock %}

@@ -1,0 +1,12 @@
+{% extends 'report/base.html' %}
+{% load static %}
+{% block content %}
+<link rel="stylesheet" href="{% static 'css/auth.css' %}">
+<main class="container auth px-3 pt-4 pt-sm-5">
+  <header class="d-flex align-items-center mb-4">
+    <img class="rounded-circle me-3" src="{% static 'visreportlogo2022_notext.png' %}" width="56" height="56" alt="">
+    <h1 class="h3 mb-0">{% block heading %}{% endblock %}</h1>
+  </header>
+  {% block auth %}{% endblock %}
+</main>
+{% endblock %}

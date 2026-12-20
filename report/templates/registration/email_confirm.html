@@ -1,18 +1,15 @@
-{% extends 'report/base.html' %}
-{% block content %}
-<div class="container py-4">
-  {% if account %}
-    <h2>Confirm login</h2>
-    <p>Log in as <strong class="text-break">{{ account.username }}</strong>?</p>
-    <form method="post">
-      {% csrf_token %}
-      <button type="submit" class="btn btn-primary">Log in</button>
-      <a href="{% url 'login' %}" class="link-secondary ms-2">Use another account</a>
-    </form>
-  {% else %}
-    <h2>Login link unavailable</h2>
-    <p>This link is invalid, expired or already used.</p>
-    <a href="{% url 'login' %}" class="btn btn-primary">Request another link</a>
-  {% endif %}
-</div>
+{% extends 'registration/auth_base.html' %}
+{% block heading %}{% if account %}Confirm login{% else %}Link unavailable{% endif %}{% endblock %}
+{% block auth %}
+{% if account %}
+  <p>Log in to Vis.Report as <strong class="text-break">@{{ account.username }}</strong>?</p>
+  <form method="post">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-primary">Log in</button>
+  </form>
+  <p class="text-center mt-3"><a href="{% url 'login' %}">Use another account</a></p>
+{% else %}
+  <p>This link is invalid, expired or already used.</p>
+  <a href="{% url 'login' %}" class="btn btn-primary">Request another link</a>
+{% endif %}
 {% endblock %}
