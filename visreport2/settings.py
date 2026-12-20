@@ -150,3 +150,18 @@ RECAPTCHA_PRIVATE_KEY = os.environ.get("RECAPTCHA_PRIVATE_KEY")
 # Uncomment if you have extra static files and a directory in your GitHub repo.
 # If you don't have this directory and have this uncommented your build will fail
 # STATICFILES_DIRS = (os.path.join(BASE_DIR, "static"),)
+
+# Existing installations keep SMTP unless explicitly switched.
+EMAIL_PROVIDER = os.environ.get('EMAIL_PROVIDER', 'smtp').strip().lower()
+if EMAIL_PROVIDER == 'resend' and os.environ.get('EMAIL_ENABLED', 'True') != 'True':
+    EMAIL_BACKEND = 'django.core.mail.backends.dummy.EmailBackend'
+elif EMAIL_PROVIDER == 'resend':
+    from .resend import resend_settings
+    INSTALLED_APPS = [*INSTALLED_APPS, 'anymail']
+    _mail = resend_settings(os.environ)
+    EMAIL_BACKEND = _mail['EMAIL_BACKEND']
+    DEFAULT_FROM_EMAIL = _mail['DEFAULT_FROM_EMAIL']
+    ANYMAIL = _mail['ANYMAIL']
+elif EMAIL_PROVIDER != 'smtp':
+    from django.core.exceptions import ImproperlyConfigured
+    raise ImproperlyConfigured('EMAIL_PROVIDER must be smtp or resend')

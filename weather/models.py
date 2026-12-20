@@ -48,6 +48,7 @@ class SiteWeather(models.Model):
     last_updated = models.DateField(default=datetime.today)
     wind = models.TextField(blank=True,null=True, default=wind_default)
     weather = models.JSONField(blank=True, null=True)
+    refresh_started = models.DateTimeField(null=True, editable=False)
     weather_updated = models.DateTimeField(default=yesterday)
     swell_marginal = models.DecimalField(max_digits=3, decimal_places=1, blank=True, null=True, default = 1.3)
     swell_max = models.DecimalField(max_digits=3, decimal_places=1, blank=True, null=True, default = 2.5)

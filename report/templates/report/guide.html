@@ -101,6 +101,7 @@
     {% if request.user.username == 'AlecZander' %}
     <p><b>Alec don't forget your jumper and wetsuit!!</b></p>
     {%endif%} 
+    <section id="weather-section" hidden>
     <p>For most Perth dive sites you want low swell and easterly winds. If the graph is green, it will be nice.</p>
     <div id="best_times"></div>
     
@@ -112,6 +113,7 @@
   <button id="cb-toggle" class="btn btn-outline-secondary btn-sm" style="font-size:0.8rem; padding:5px 12px;" onclick="toggleColorblind()">◐ Colours</button>
   <button id="graph-toggle" class="btn btn-outline-secondary btn-sm" style="font-size:0.8rem; padding:5px 12px;" onclick="toggleGraphView()">⇔ Fit week</button>
 </div>
+<div id="forecast-status" role="status" class="text-danger fw-bold"></div>
 <div id="wind_plot_wrapper" style="overflow-x:scroll; width:100%;">
 <div id="wind_plot"></div>
 </div>
@@ -119,6 +121,7 @@
     <small class="text-muted" id="graph-guide">Guide: <span style="color:green">green good,</span> <span style="color:red">red bad.</span> Arrows wind, line swell. Tap graph for more. <a class="link-secondary" href="{%url 'detail_site' 'MET'%}">This is the weather for Mettams Pool.</a></small><br>
     </p>
 
+    </section>
     <p>Underwater visibility is harder to predict. Here's what divers have reported this week:</p>
 
     <div class="table-responsive">
@@ -237,7 +240,8 @@
 
     if (colorblindMode) applyColorblind(true);
 
-    var wind_data = d3.csv("{%url 'weather_csv' "met" %}").then((data) => {
+    {% include "weather/load_forecast.js" %}
+    var wind_data = loadForecast("{%url 'weather_csv' "met" %}").then(({data, cached}) => {
 
     _graphData = data;
     var parseTime = d3.timeParse("%Y-%m-%d %H:%M:%S");
@@ -470,6 +474,8 @@
             svgNode.addEventListener('touchend', function() { Tooltip.style("opacity", 0); });
         })();
 
+          document.getElementById('weather-section').hidden = false;
+          if (cached) return;  // No recommendations based on an older forecast.
           scores_times = d3.filter(data, function(d){return d.weekday!='NA'})
           scores_by_day = d3.rollup(scores_times, v => d3.mean(v, d => d.total_score), d => d.weekday)
           best_day = d3.least(d3.group(scores_times, d => d.weekday), ([, v]) => d3.mean(v, d => d.total_score))
@@ -491,7 +497,7 @@
 
           d3.select('#best_times').append('p').text(description_string);
     
-    })
+    }).catch(forecastUnavailable);
     
     </script>
 

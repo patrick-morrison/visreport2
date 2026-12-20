@@ -6,6 +6,7 @@
   <button id="cb-toggle" class="btn btn-outline-secondary btn-sm" style="font-size:0.8rem; padding: 5px 12px;" onclick="toggleColorblind()">◐ Colours</button>
   <button id="graph-toggle" class="btn btn-outline-secondary btn-sm" style="font-size:0.8rem; padding: 5px 12px;" onclick="toggleGraphView()">⇔ Fit week</button>
 </div>
+<div id="forecast-status" role="status" class="text-danger fw-bold"></div>
 <div id="wind_plot_wrapper" style="overflow-x: scroll; width: 100%; position: relative;">
 <div id="wind_plot"></div>
 </div>
@@ -146,7 +147,8 @@ var svg = d3.select("#wind_plot")
 // Apply saved graph view once SVG exists
 document.addEventListener('DOMContentLoaded', function() { applyGraphView(graphScrolled); });
 
-var wind_data = d3.csv("{%url 'weather_csv' site.weather.slug %}").then((data) => {
+{% include "weather/load_forecast.js" %}
+var wind_data = loadForecast("{%url 'weather_csv' site.weather.slug %}").then(({data, cached}) => {
 
 _graphData = data;
 
@@ -383,7 +385,9 @@ svg.append("linearGradient")
         svgNode.addEventListener('touchend', function() { Tooltip.style("opacity", 0); });
     })();
 
-      scores_times = d3.filter(data, function(d){return d.weekday!='NA'})
+      document.getElementById('weather-section').hidden = false;
+          if (cached) return;  // No recommendations based on an older forecast.
+          scores_times = d3.filter(data, function(d){return d.weekday!='NA'})
           scores_by_day = d3.rollup(scores_times, v => d3.mean(v, d => d.total_score), d => d.weekday)
           best_day = d3.least(d3.group(scores_times, d => d.weekday), ([, v]) => d3.mean(v, d => d.total_score))
           var good_days = new Map(
@@ -531,7 +535,7 @@ svg.append("linearGradient")
 {% endif %}
 
 
-})
+}).catch(forecastUnavailable);
 
 </script>
 

@@ -30,6 +30,25 @@ class ReportPagesTest(TestCase):
     def test_list_does_not_query_per_report(self):
         self.assertLess(self.queries('/list'), 10)
 
+    def test_report_pages_handle_tied_dates(self):
+        sample = Report.objects.first()
+        Report.objects.bulk_create([
+            Report(site=sample.site, user=sample.user, date=sample.date, visibility=5)
+            for _ in range(75)
+        ])
+        first = self.client.get('/list')
+        last = self.client.get('/list?page=2')
+        self.assertContains(first, 'All 105 reports')
+        self.assertContains(first, 'js/report-scroll.js')
+        self.assertNotContains(last, 'js/report-scroll.js')
+        self.assertContains(first, 'id="report-', count=101)  # 100 rows plus status
+        self.assertContains(first, 'href="?page=2"')
+        self.assertContains(last, 'href="?page=1"')
+        ids = [r.pk for page in (first, last) for r in page.context['object_list']]
+        self.assertEqual(len(first.context['object_list']), 100)
+        self.assertEqual(ids, list(Report.objects.order_by('-date', '-pk').values_list('pk', flat=True)))
+        self.assertEqual(self.client.get('/list?page=3').status_code, 404)
+
     def test_site_page_does_not_query_per_report(self):
         self.assertLess(self.queries('/NMF'), 15)
 

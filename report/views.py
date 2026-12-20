@@ -46,11 +46,12 @@ class detail_site(FormMixin, generic.DetailView):
 
 
 class list_reports(generic.ListView):
+    paginate_by = 100
     model = Report
     template_name = "report/list_reports.html"
         
     def get_queryset(self):
-        return Report.objects.exclude(site__region1='newcastle').select_related('site', 'user')
+        return Report.objects.exclude(site__region1='newcastle').select_related('site', 'user').order_by('-date', '-pk')
 
 class guide(generic.ListView):
     model = Report

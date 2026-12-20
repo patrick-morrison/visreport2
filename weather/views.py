@@ -5,21 +5,23 @@ from .models import *
 from report.models import *
 import csv, json
 from django.http import HttpResponse
-from datetime import datetime
+from datetime import datetime, timedelta
 from django.utils import timezone
 import pandas as pd
 import numpy as np
-import arrow
-import requests
+import logging
+import time
+from django.db.models import Q
+from django.views.decorators.cache import never_cache
+from .provider import ForecastError, fetch
 import io
-from django.conf import settings
 from djgeojson.fields import PointField
 from outlook.outlook import archive_willyweather, week
 from outlook.models import Switch
 from outlook.views import rough_days_for
 from outlook.rules import previewing, water_body
 
-# Create your views here.
+logger = logging.getLogger(__name__)
 
 class site_weather_edit(generic.DetailView):
     model = SiteWeather
@@ -40,7 +42,7 @@ class site_weather_edit(generic.DetailView):
             siteweather.swell_marginal = request.POST['swell_marginal']
             siteweather.swell_max = request.POST['swell_max']
             siteweather.last_updated = datetime.today()
-            siteweather.save()
+            siteweather.save(update_fields=['wind', 'swell_marginal', 'swell_max', 'last_updated'])
             return redirect('siteweatheredit', siteweather.slug)
 
 class site_weather_display(generic.DetailView):
@@ -58,21 +60,80 @@ def wind_csv(request, slug):
 
     return response
 
+FRESH = timedelta(hours=3)
+MAX_AGE = timedelta(hours=6)
+RETRY = timedelta(seconds=60)
+
+
+def _refresh(current):
+    """Claim a short lease with one UPDATE. Never hold a row lock during HTTP."""
+    now = timezone.now()
+    if current.weather and current.weather_updated >= now - FRESH:
+        return current
+
+    row = SiteWeather.objects.filter(pk=current.pk)
+    claimed = row.filter(weather_updated=current.weather_updated).filter(
+        Q(refresh_started__isnull=True) | Q(refresh_started__lte=now - RETRY)
+    ).update(refresh_started=now)
+    if not claimed:
+        # Give a concurrent refresh time to finish, without tying up workers
+        # throughout an outage. Failed leases expire automatically.
+        current.refresh_from_db()
+        deadline = time.monotonic() + 1.5
+        while (current.refresh_started and
+               timezone.now() - current.refresh_started < timedelta(seconds=2) and
+               time.monotonic() < deadline):
+            time.sleep(0.1)
+            current.refresh_from_db()
+        return current
+
+    try:
+        data, station = fetch(current.site)
+    except ForecastError:
+        logger.warning('Forecast refresh failed for site %s', current.pk)
+        current.refresh_from_db()
+        return current
+
+    # A worker that outlives its lease must not replace a newer result.
+    if row.filter(refresh_started=now, weather_updated=current.weather_updated).update(
+        weather=data, weather_station=station, weather_updated=timezone.now(), refresh_started=None,
+    ):
+        archive_willyweather(current.site_id, data)
+    current.refresh_from_db()
+    return current
+
+
+def _unavailable():
+    return HttpResponse('Forecast temporarily unavailable.', status=503,
+                        headers={'Retry-After': '60'}, content_type='text/plain')
+
+
+@never_cache
 def weather_csv(request, slug):
+    current = _refresh(get_object_or_404(SiteWeather, slug=slug))
+    age = timezone.now() - current.weather_updated
+    # Only the chart client knows how to label an older forecast.
+    if not current.weather or age > MAX_AGE or (age > FRESH and request.GET.get('chart') != '1'):
+        return _unavailable()
+    try:
+        response = _render_csv(current)
+    except (KeyError, TypeError, ValueError, IndexError, AttributeError):
+        # Older cache rows may predate provider response validation.
+        logger.warning('Cannot render forecast for site %s', current.pk)
+        return _unavailable()
+    if age > FRESH:
+        response['X-Forecast-Cached-At'] = current.weather_updated.isoformat()
+    return response
 
-    site_weather = get_object_or_404(SiteWeather, slug=slug)
+
+def _render_csv(site_weather):
     con = pd.read_csv(io.StringIO(site_weather.wind)).drop('label', axis=1)
-    time_since_update = timezone.now() - site_weather.weather_updated
-
-    if time_since_update.total_seconds() > 3*3600:
-        update_weather(slug)
-        site_weather = get_object_or_404(SiteWeather, slug=slug)
 
     wind_data = pd.json_normalize(site_weather.weather['forecasts']['wind']['days'], record_path='entries'
     ).rename(columns={"speed": "wind", "direction": "wind_dir", "directionText": "wind_dir_text"})
 
     swell_data = pd.json_normalize(site_weather.weather['forecasts']['swell']['days'], record_path='entries'
-    ).drop(['period', 'direction'], axis=1
+    ).drop(['period', 'direction'], axis=1, errors='ignore'
     ).rename(columns={"height": "swell", "directionText": "swell_dir_text"})
 
     weather = pd.merge(
@@ -153,74 +214,3 @@ def weather_csv(request, slug):
     )
 
     return response
-
-
-def update_weather(slug):
-    site_weather = get_object_or_404(SiteWeather, slug=slug)
-    site = get_object_or_404(Site, pk=site_weather.site.slug)
-
-    api_key = settings.WEATHER_API
-
-    lon = site.location['coordinates'][0]
-    lat = site.location['coordinates'][1]
-    
-
-    search_url = f'https://api.willyweather.com.au/v2/{api_key}/search.json'
-    search = requests.get(
-        search_url,params={
-            'lat': lat,
-            'lng': lon,
-            "range": 20,
-            "distance": "km"
-        },
-        )
-    id = search.json()['location']['id']
-    name = search.json()['location']['name']
-
-    forecast_url = f'https://api.willyweather.com.au/v2/{api_key}/locations/{id}/weather.json'
-    startDate = arrow.now().floor('day').format('YYYY-MM-DD')
-    forecast = requests.get(
-    forecast_url,
-    params={
-        'forecasts': 'wind,swell',
-        'days':7,
-        'startDate': startDate,  # Convert to UTC timestamp
-    },
-    )
-
-    weather_json = forecast.json()
-
-    if not weather_json['forecasts']['swell']:
-        close_url = f'https://api.willyweather.com.au/v2/{api_key}/search/closest.json'
-        close = requests.get(
-        close_url,
-        params={
-            'id':id,
-            'weatherTypes':"swell",
-            "distance": "km"
-        },
-        )
-
-        # Do something with response data.
-        id = close.json()['swell'][0]['id']
-        name = close.json()['swell'][0]['name']
-
-        forecast_url = f'https://api.willyweather.com.au/v2/{api_key}/locations/{id}/weather.json'
-        startDate = arrow.now().floor('day').format('YYYY-MM-DD')
-
-        forecast = requests.get(
-        forecast_url,
-        params={
-            'forecasts': 'wind,swell',
-            'days': 7,
-            'startDate': startDate,  # Convert to UTC timestamp
-        },
-        )
-        weather_json = forecast.json()
-
-    # Do something with response data.
-    site_weather.weather = weather_json
-    site_weather.weather_station = f'Station {id}: {name}'
-    site_weather.weather_updated = timezone.now()
-    site_weather.save()
-    archive_willyweather(site.slug, weather_json)   # kept for the visibility outlook

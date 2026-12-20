@@ -1,17 +1,10 @@
-"""Gunicorn settings, read automatically when gunicorn starts in this folder.
-
-Runs the database migrations once as the site starts, before it serves anything, so every deploy brings
-the database up to date. If a migration fails, the error is logged and the site starts anyway.
-"""
-import os
-
-
-def on_starting(server):
-    os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'visreport2.settings')
-    try:
-        import django
-        from django.core.management import call_command
-        django.setup()
-        call_command('migrate', interactive=False, verbosity=1)
-    except Exception:
-        server.log.exception('Migrations did not run; starting the site anyway')
+bind = '0.0.0.0:8000'
+workers = 1
+threads = 2
+timeout = 60
+max_requests = 500
+max_requests_jitter = 50
+worker_tmp_dir = '/tmp'
+accesslog = None  # Avoid storing query strings or personal data in routine logs.
+errorlog = '-'
+forwarded_allow_ips = '*'  # Only the proxy can reach the unexposed container port.
