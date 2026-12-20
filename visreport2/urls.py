@@ -15,7 +15,7 @@ Including another URLconf
 """
 from django.contrib import admin
 from django.urls import include, path
-from report import views
+from report import email_login, views
 from weather import views as weather_views
 from outlook import views as outlook_views
 from django.views.generic import RedirectView
@@ -31,7 +31,8 @@ urlpatterns = [
     path('sites.json', views.sites_json.as_view(), name='sites_json'),
     path('reports.json', views.reports_json, name='reports_json'),
     path('reports/delete/<int:pk>', views.delete_report.as_view(), name='delete_report'),
-    path('accounts/', include('django.contrib.auth.urls')),
+    path('accounts/email/', email_login.request_link, name='email_login'),
+    path('accounts/email/<int:pk>/<str:token>/', email_login.confirm, name='email_confirm'),
     path('sites_display.geojson', views.sites_display_geojson.as_view(), name='sites_display_geojson'),
     path('sites_weather/<slug:slug>', weather_views.site_weather_display.as_view(), name='siteweatherdisplay'),
     path('sites_weather/<slug:slug>/edit/', weather_views.site_weather_edit.as_view(), name='siteweatheredit'),

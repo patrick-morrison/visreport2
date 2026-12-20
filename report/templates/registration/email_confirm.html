@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Log in to Vis Report</title>
+  <style>
+    body { font: 1.1rem/1.5 system-ui, sans-serif; margin: 10vh auto; max-width: 26rem; padding: 1rem; color: #212529; overflow-wrap: anywhere }
+    button { background: #0d6efd; color: white; border: 0; border-radius: .3rem; padding: .6rem 1rem; font: inherit; cursor: pointer }
+  </style>
+</head>
+<body>
+  <h1>Vis Report</h1>
+  {% if account %}
+    <p>Log in as <strong>{{ account.username }}</strong>?</p>
+    <form method="post">{% csrf_token %}<button>Confirm login</button></form>
+  {% else %}
+    <p>This link is invalid, expired or already used.</p>
+    <a href="{% url 'login' %}">Request another login link</a>
+  {% endif %}
+</body>
+</html>

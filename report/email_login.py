@@ -1,0 +1,83 @@
+import logging
+from concurrent.futures import ThreadPoolExecutor
+from hashlib import sha256
+
+from django.contrib.auth import login
+from django.contrib.auth.forms import PasswordResetForm
+from django.contrib.auth.models import User
+from django.core import signing
+from django.core.cache import cache
+from django.core.mail import send_mail
+from django.db import transaction
+from django.shortcuts import redirect, render
+from django.urls import reverse
+from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_http_methods, require_POST
+
+_mailer = ThreadPoolExecutor(max_workers=1)
+
+
+def _signer(user):
+    # A successful login changes last_login, invalidating every outstanding link.
+    state = (user.pk, user.username, user.email, user.last_login, user.get_session_auth_hash())
+    return signing.TimestampSigner(salt='report.email_login:' + repr(state))
+
+
+def _send(email, body):
+    try:
+        send_mail('Your Vis Report login', body, None, [email])
+    except Exception:
+        logging.getLogger(__name__).error('Could not send login email')
+
+
+@require_POST
+@never_cache
+def request_link(request):
+    form = PasswordResetForm(request.POST)
+    if form.is_valid():
+        email = form.cleaned_data['email']
+        key = 'login-email:' + sha256(email.casefold().encode()).hexdigest()
+        if cache.add(key, True, 60):
+            links = []
+            recipient = None
+            for user in form.get_users(email):
+                if user.is_staff or user.is_superuser:
+                    continue
+                recipient = recipient or user.email
+                token = _signer(user).sign('login')
+                path = reverse('email_confirm', args=[user.pk, token])
+                links.append(f'{user.username}\n{request.build_absolute_uri(path)}')
+            if links:
+                # Limit outbound mail on the single web worker. Keep delivery off the request.
+                if any(cache.add(f'login-slot:{i}', True, 60) for i in range(20)):
+                    body = 'Choose your Vis Report account. Each link works once for 15 minutes.\n\n'
+                    body += '\n\n'.join(links)
+                    body += '\n\nIf you didn’t request this email, you can ignore it.'
+                    _mailer.submit(_send, recipient, body)
+    return render(request, 'registration/email_sent.html')
+
+
+@require_http_methods(['GET', 'POST'])
+@never_cache
+@transaction.atomic
+def confirm(request, pk, token):
+    # Mail scanners can follow GETs. Only a confirmed POST consumes the link.
+    users = User.objects.filter(is_active=True, is_staff=False, is_superuser=False)
+    if request.method == 'POST':
+        users = users.select_for_update()
+    user = users.filter(pk=pk).first() if pk <= 2147483647 else None
+    if user and user.has_usable_password() and user.email:
+        try:
+            if _signer(user).unsign(token, max_age=900) != 'login':
+                user = None
+        except signing.BadSignature:
+            user = None
+    else:
+        user = None
+    if user and request.method == 'POST':
+        login(request, user)
+        response = redirect('home')
+    else:
+        response = render(request, 'registration/email_confirm.html', {'account': user})
+    response['Referrer-Policy'] = 'no-referrer'
+    return response
