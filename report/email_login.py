@@ -1,4 +1,5 @@
 import logging
+import re
 from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
 
@@ -38,13 +39,15 @@ def request_link(request):
         email = form.cleaned_data['email']
         key = 'login-email:' + sha256(email.casefold().encode()).hexdigest()
         if cache.add(key, True, 60):
+            site = re.fullmatch(r'/([-a-zA-Z0-9_]{1,3})#reports', request.POST.get('next', ''))
+            purpose = f'login.{site[1]}' if site else 'login'
             links = []
             recipient = None
             for user in form.get_users(email):
                 if user.is_staff or user.is_superuser:
                     continue
                 recipient = recipient or user.email
-                token = _signer(user).sign('login')
+                token = _signer(user).sign(purpose)
                 path = reverse('email_confirm', args=[user.pk, token])
                 links.append(f'{user.username}\n{request.build_absolute_uri(path)}')
             if links:
@@ -73,7 +76,9 @@ def confirm(request, pk, token):
     user = users.filter(pk=pk).first() if pk <= 2147483647 else None
     if user and user.has_usable_password() and user.email:
         try:
-            if _signer(user).unsign(token, max_age=900) != 'login':
+            purpose = _signer(user).unsign(token, max_age=900)
+            target = re.fullmatch(r'login(?:[.]([-a-zA-Z0-9_]{1,3}))?', purpose)
+            if not target:
                 user = None
         except signing.BadSignature:
             user = None
@@ -89,5 +94,8 @@ def confirm(request, pk, token):
     if user and request.method == 'POST':
         request.session.pop(key, None)
         login(request, user)
+        if target[1]:
+            site = reverse('detail_site', args=[target[1]])
+            return redirect(site + '#reports')
         return redirect('home')
     return render(request, 'registration/email_confirm.html', {'account': user})

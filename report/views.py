@@ -1,3 +1,4 @@
+from datetime import timedelta
 from django.shortcuts import get_object_or_404, render, redirect
 from djgeojson.views import GeoJSONLayerView
 from django.http import JsonResponse, HttpResponse
@@ -28,6 +29,11 @@ class detail_site(FormMixin, generic.DetailView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
+        reports = self.object.reports()
+        now = timezone.now()
+        cutoff = now - timedelta(days=7)
+        context['reports'] = reports
+        context['needs_report'] = not any(cutoff < report.date <= now for report in reports)
         context['has_outlook'] = water_body(self.object.slug) is not None and previewing(self.request)
         return context
     def post(self, request, *args, **kwargs):

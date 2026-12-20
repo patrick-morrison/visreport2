@@ -4,6 +4,7 @@
 {% block auth %}
 <form method="post">
   {% csrf_token %}
+  {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
   {{ form.non_field_errors }}
   <label for="{{ form.username.id_for_label }}">{{ form.username.label }}</label>
   {% render_field form.username class='form-control mb-3' autocapitalize='none' spellcheck='false' %}
@@ -19,6 +20,7 @@
 <div class="divider my-3 small">or log in by email</div>
 <form method="post" action="{% url 'email_login' %}">
   {% csrf_token %}
+  {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
   <label for="login-email">Email address</label>
   <input id="login-email" name="email" type="email" autocomplete="email" required maxlength="254" class="form-control mb-3">
   <button class="btn btn-outline-primary">Email me a login link</button>

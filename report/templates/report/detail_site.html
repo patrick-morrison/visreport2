@@ -24,12 +24,25 @@
 {%endif%}
 
 
-{% if user.is_authenticated %}
-{% include "report/report_form.html" %}
-{% else %}
-<p><a class="link-primary" href="{%url 'login'%}">Login to add reports</a></p>
-{% endif %}
-<br>
+<div id="reports" class="mb-3">
+  {% if needs_report %}
+    <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center rounded px-3 py-2 mb-3"
+         style="background: #f0f3f8; color: #354463">
+      <div>
+        <strong>{% if reports %}No reports here in the last 7 days.{% else %}No reports here yet.{% endif %}</strong>
+        <div>Dived here recently? {% if user.is_authenticated %}Add a report below.{% else %}How was the vis?{% endif %}</div>
+      </div>
+      {% if not user.is_authenticated %}
+        <a href="{% url 'login' %}?next={{ request.path }}%23reports" class="btn btn-sm text-white py-2 px-3" style="background: #505D7D">Log in to add a report</a>
+      {% endif %}
+    </div>
+  {% elif not user.is_authenticated %}
+    <a href="{% url 'login' %}?next={{ request.path }}%23reports">Log in to add a report</a>
+  {% endif %}
+  {% if user.is_authenticated %}
+    {% include "report/report_form.html" %}
+  {% endif %}
+</div>
 {% include "report/table.html" %} 
 
 

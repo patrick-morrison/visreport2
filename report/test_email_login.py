@@ -87,6 +87,17 @@ class EmailLoginTests(TestCase):
                 self.user.save()
         self.assertNotIn('_auth_user_id', self.client.session)
 
+    def test_return_to_site_after_login(self):
+        destination = '/NMF#reports'
+        page = self.client.get(reverse('login'), {'next': destination})
+        self.assertContains(page, 'name="next" value="/NMF#reports"', count=2)
+        self.client.post(reverse('email_login'), {'email': self.email, 'next': destination}, secure=True)
+        clean = self.client.get(self.links()['diver']).url
+        self.assertRedirects(self.client.post(clean), destination, fetch_redirect_response=False)
+        response = Client().post(reverse('login'), {'username': 'diver', 'password': 'original',
+                                                   'next': destination})
+        self.assertRedirects(response, destination, fetch_redirect_response=False)
+
     def test_password_login_still_works_and_revokes_link(self):
         self.request_email()
         self.assertContains(self.client.get(reverse('login')), 'Email me a login link')

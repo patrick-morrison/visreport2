@@ -1,4 +1,5 @@
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
+from unittest.mock import patch
 
 from django.contrib.auth.models import User
 from django.db import connection
@@ -48,6 +49,23 @@ class ReportPagesTest(TestCase):
         self.assertEqual(len(first.context['object_list']), 100)
         self.assertEqual(ids, list(Report.objects.order_by('-date', '-pk').values_list('pk', flat=True)))
         self.assertEqual(self.client.get('/list?page=3').status_code, 404)
+
+    def test_site_report_prompt(self):
+        now = datetime(2026, 12, 20, 12, tzinfo=timezone.utc)
+        reports = Report.objects.filter(site_id='NMF')
+        reports.update(date=now - timedelta(days=7))
+        with patch('report.views.timezone.now', return_value=now):
+            page = self.client.get('/NMF')
+            self.assertContains(page, 'No reports here in the last 7 days.')
+            self.assertContains(page, '/accounts/login/?next=/NMF%23reports')
+            self.client.force_login(User.objects.first())
+            page = self.client.get('/NMF')
+            self.assertContains(page, 'Add a report below.')
+            self.assertNotContains(page, 'Log in to add a report')
+            reports.update(date=now - timedelta(days=7, seconds=-1))
+            self.assertNotContains(self.client.get('/NMF'), 'Dived here recently?')
+            reports.delete()
+            self.assertContains(self.client.get('/NMF'), 'No reports here yet.')
 
     def test_site_page_does_not_query_per_report(self):
         self.assertLess(self.queries('/NMF'), 15)
