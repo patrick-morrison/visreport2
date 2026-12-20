@@ -32,7 +32,6 @@ body.colourblind { --vis-b0: #f3c4b6; --vis-b1: #fbe1c8; --vis-b2: #c5dcf0; --vi
   padding: 10px 12px; font-size: 14px; line-height: 1.35; color: #212529; text-align: left; }
 .lane-tip .head { display: flex; justify-content: space-between; gap: 12px; font-size: 15px; }
 .lane-tip .sub { color: #6c757d; margin-top: 3px; }
-.lane-tip .great { color: #084298; margin-top: 6px; font-weight: 600; }
 .lane-tip table { margin-top: 4px; width: 100%; font-variant-numeric: tabular-nums; }
 .lane-tip td { padding: 1px 0; }
 .lane-tip td:last-child { text-align: right; font-weight: 600; padding-left: 14px; }
@@ -457,9 +456,9 @@ svg.append("linearGradient")
             (day.range ? '<b class="vq-' + day.quality + '">' + day.range[0] + '–' + day.range[1] + ' m</b>' : '') + '</div>' +
             '<div class="sub">' + day.wind + ' · ' + swell + '</div>' +
             (conditions ? '<div class="sub">' + conditions + '</div>' : '') +
-            '<div class="sub">' + day.reports + ' similar days:</div>' +
+            '<div class="sub">Estimates from ' + day.reports + (day.reports === 1 ? ' report' : ' reports') + '</div>' +
             '<table>' + rows + '</table>' +
-            (day.great ? '<div class="great">' + day.great + ' were 15 m+</div>' : ''))
+            (day.great ? '<div class="sub">15 m+ in ' + day.great + ' of ' + day.reports + '</div>' : ''))
             .style('display', 'block');
         var box = laneTip.node().getBoundingClientRect();
         var visible = document.documentElement.clientWidth;   // without the scrollbar
