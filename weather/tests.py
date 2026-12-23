@@ -66,3 +66,12 @@ class ScoresTest(TestCase):
         rows = list(scored_hours(self.weather))
         self.assertEqual(len(rows), 24)
         self.assertNotIn('2026-12-06', daily_roughness(rows))
+
+    def test_three_hour_swell_interval_across_midnight(self):
+        waves = self.weather.weather['forecasts']['swell']['days'][0]['entries']
+        del waves[24:26]
+        rows = list(scored_hours(self.weather))
+        self.assertEqual(len(rows), 48)
+        self.assertEqual(rows[24]['swell'], rows[23]['swell'])
+        self.assertEqual(rows[25]['swell'], rows[23]['swell'])
+        self.assertNotEqual(rows[26]['swell'], rows[23]['swell'])

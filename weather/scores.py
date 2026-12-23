@@ -2,7 +2,7 @@
 import csv
 import io
 import math
-from datetime import datetime
+from datetime import datetime, timedelta
 
 
 def _period(time):
@@ -27,7 +27,10 @@ def scored_hours(site_weather):
         time = e['dateTime']
         wave = waves.get(time, wave)
         # Fill between swell samples, never extrapolate beyond the forecast.
-        if wave is None or time > last_wave or wave['dateTime'][:10] != time[:10]:
+        if wave is None or time > last_wave:
+            continue
+        # Later swell samples are three hours apart, including across midnight.
+        if datetime.fromisoformat(time) - datetime.fromisoformat(wave['dateTime']) >= timedelta(hours=3):
             continue
         height = wave['height']
         speed = e['speed'] * 0.54
