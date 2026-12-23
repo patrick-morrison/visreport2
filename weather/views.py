@@ -1,21 +1,17 @@
-from django.shortcuts import render
 from django.shortcuts import get_object_or_404, render, redirect
 from django.views import generic
 from .models import *
 from report.models import *
-import csv, json
+import csv
 from django.http import HttpResponse
 from datetime import datetime, timedelta
 from django.utils import timezone
-import pandas as pd
-import numpy as np
+from .scores import daily_roughness, scored_hours
 import logging
 import time
 from django.db.models import Q
 from django.views.decorators.cache import never_cache
 from .provider import ForecastError, fetch
-import io
-from djgeojson.fields import PointField
 from outlook.outlook import archive_willyweather, week
 from outlook.models import Switch
 from outlook.views import rough_days_for
@@ -68,7 +64,8 @@ RETRY = timedelta(seconds=60)
 def _refresh(current):
     """Claim a short lease with one UPDATE. Never hold a row lock during HTTP."""
     now = timezone.now()
-    if current.weather and current.weather_updated >= now - FRESH:
+    if (current.weather and current.weather_updated >= now - FRESH
+            and timezone.localdate(current.weather_updated) == timezone.localdate(now)):
         return current
 
     row = SiteWeather.objects.filter(pk=current.pk)
@@ -111,106 +108,38 @@ def _unavailable():
 @never_cache
 def weather_csv(request, slug):
     current = _refresh(get_object_or_404(SiteWeather, slug=slug))
-    age = timezone.now() - current.weather_updated
+    now = timezone.now()
+    age = now - current.weather_updated
+    stale = age > FRESH or timezone.localdate(current.weather_updated) != timezone.localdate(now)
+    chart = request.GET.get('chart') == '1'
     # Only the chart client knows how to label an older forecast.
-    if not current.weather or age > MAX_AGE or (age > FRESH and request.GET.get('chart') != '1'):
+    if not current.weather or age > MAX_AGE or (stale and not chart):
         return _unavailable()
     try:
-        response = _render_csv(current)
-    except (KeyError, TypeError, ValueError, IndexError, AttributeError):
+        response = _render_csv(current, chart=chart)
+    except (KeyError, TypeError, ValueError, IndexError, AttributeError, csv.Error):
         # Older cache rows may predate provider response validation.
         logger.warning('Cannot render forecast for site %s', current.pk)
         return _unavailable()
-    if age > FRESH:
+    if stale:
         response['X-Forecast-Cached-At'] = current.weather_updated.isoformat()
     return response
 
 
-def _render_csv(site_weather):
-    con = pd.read_csv(io.StringIO(site_weather.wind)).drop('label', axis=1)
-
-    wind_data = pd.json_normalize(site_weather.weather['forecasts']['wind']['days'], record_path='entries'
-    ).rename(columns={"speed": "wind", "direction": "wind_dir", "directionText": "wind_dir_text"})
-
-    swell_data = pd.json_normalize(site_weather.weather['forecasts']['swell']['days'], record_path='entries'
-    ).drop(['period', 'direction'], axis=1, errors='ignore'
-    ).rename(columns={"height": "swell", "directionText": "swell_dir_text"})
-
-    weather = pd.merge(
-    wind_data,
-     swell_data, how="left", on=['dateTime']
-     ).ffill()
-
-    def clamp(n, maxn=15):
-        return max(min(maxn, n), 0)
-    
-    rounded = pd.DataFrame({
-        'wind': pd.to_numeric(
-            5*((weather['wind']*0.54/5
-        ).apply(np.floor)), downcast='integer'
-        ).apply(clamp),
-        'angle': pd.to_numeric(45*((weather['wind_dir']/45).apply(np.round)), downcast='integer').replace([360],0),
-    })
-
-    wind = pd.merge(
-        rounded,
-        con, how="left", on=["angle", "wind"]
-    ).rename({'score': 'wind_score'}, axis=1)
-
-    def swell_calc(swell, marginal, max):
-        if swell <= marginal:
-            score = 0
-        elif swell <= max:
-            score = 1
-        else:
-            score = 2
-        return score
-
-    swell = weather['swell'].apply(swell_calc, marginal=site_weather.swell_marginal, max = site_weather.swell_max)
-
-    def week_describe(when):
-        def time_of_day(dt):
-            hour = dt.hour
-            day = when.strftime('%A')
-            if 6 <= hour < 11:
-                return f"{day} morning"
-            elif 12 <= hour < 13:
-                return f"{day} lunchtime"
-            elif 14 <= hour < 16:
-                return f"{day} afternoon"
-            elif 17 <= hour < 20:
-                return f"{day} evening"
-            else:
-                return "NA"
-
-        when = datetime.strptime(when, "%Y-%m-%d %H:%M:%S")
-        time = time_of_day(when)
-
-        return time
-
-    weekday = weather['dateTime'].apply(week_describe)
-
-    def cap(n):
-        return min(n, 2)
-
-    scores = pd.DataFrame({
-        'time': weather['dateTime'],
-        'swell': weather['swell'],
-        'weekday' : weekday,
-        'swell_dir_text' : weather['swell_dir_text'],
-        'wind': (weather['wind']*0.54).round(decimals = 1),
-        'wind_dir': weather['wind_dir'],
-        'wind_dir_text' : weather['wind_dir_text'],
-        'swell_score': swell,
-        'wind_score': wind['wind_score'],
-        'total_score': (swell+wind['wind_score']).apply(cap),
-    })
-
-    csv_file = scores.to_csv()
-    
-    response = HttpResponse(
-        content_type='text/csv',
-        content=csv_file,
-    )
-
+def _render_csv(site_weather, chart=False):
+    hours = list(scored_hours(site_weather))
+    if not hours:
+        raise ValueError('No scored weather hours')
+    if chart:
+        # The chart uses weekday labels to suggest diving times.
+        rough = daily_roughness(hours)
+        for row in hours:
+            if rough.get(row['time'][:10]) is not False:
+                row['weekday'] = 'NA'
+    response = HttpResponse(content_type='text/csv')
+    writer = csv.writer(response, lineterminator='\n')
+    # Retain the original CSV index and column order for existing clients.
+    writer.writerow(['', *hours[0]])
+    for index, row in enumerate(hours):
+        writer.writerow([index, *row.values()])
     return response

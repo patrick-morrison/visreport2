@@ -3,7 +3,7 @@ import logging
 from django.http import HttpResponse, JsonResponse
 
 from weather.models import SiteWeather
-from weather.scores import rough_days
+from weather.scores import daily_roughness, scored_hours
 from . import rules
 from .models import Switch
 from .outlook import refresh_if_stale, week
@@ -14,9 +14,12 @@ logger = logging.getLogger(__name__)
 def rough_days_for(slug):
     """Days the site's own weather graph rates bad for diving; none if it has no forecast yet."""
     try:
-        return rough_days(SiteWeather.objects.get(site=slug))
-    except Exception:
-        return set()
+        return daily_roughness(scored_hours(SiteWeather.objects.get(site=slug)))
+    except SiteWeather.DoesNotExist:
+        return {}
+    except (KeyError, TypeError, ValueError, AttributeError):
+        logger.warning('No usable weather scores for %s', slug)
+        return {}
 
 
 def outlook_json(request, slug):

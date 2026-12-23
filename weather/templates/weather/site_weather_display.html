@@ -160,6 +160,12 @@ for (let obj of data) {
 }
 
 var domain = d3.extent(dates);
+var lastWeather = domain[1];
+{% if has_outlook %}
+// Reserve the full Perth week without extending the weather observations.
+var today = d3.timeParse('%Y-%m-%d')('{% now "Y-m-d" %}');
+if (!cached) domain = [today, d3.timeDay.offset(today, 7)];
+{% endif %}
 
 // gridlines in x axis function
 function make_x_gridlines() {
@@ -357,9 +363,13 @@ svg.append("linearGradient")
             event.preventDefault();
             var touch = event.touches[0];
             var svgRect = svgNode.getBoundingClientRect();
-            var xPos = touch.clientX - svgRect.left - margin.left;
+            var xPos = (touch.clientX - svgRect.left) * 700 / svgRect.width - margin.left;
             xPos = Math.max(0, Math.min(width, xPos));
             var time = x.invert(xPos);
+            if (time > lastWeather || time < dates[0]) {
+                Tooltip.style('opacity', 0);
+                return;
+            }
             var bisect = d3.bisector(function(d) { return parseTime(d.time); }).left;
             var idx = bisect(data, time);
             idx = Math.max(0, Math.min(data.length - 1, idx));
@@ -387,26 +397,16 @@ svg.append("linearGradient")
 
       document.getElementById('weather-section').hidden = false;
           if (cached) return;  // No recommendations based on an older forecast.
-          scores_times = d3.filter(data, function(d){return d.weekday!='NA'})
-          scores_by_day = d3.rollup(scores_times, v => d3.mean(v, d => d.total_score), d => d.weekday)
-          best_day = d3.least(d3.group(scores_times, d => d.weekday), ([, v]) => d3.mean(v, d => d.total_score))
-          var good_days = new Map(
-            [...scores_by_day].filter(([k, v]) => v < 1 )).keys();
-            good_days = Array.from(good_days)
-
-          if (good_days.length == 0) {
-            description_string = "Not a great week, but " + best_day[0]  + " is your best bet."
-            } else if (good_days.length == 1) {
-                description_string = good_days[0] +" is looking good!"
-            } else if (good_days.length == 2) {
-                description_string = good_days[0] + " and " + good_days[1]+ " are looking good!"
-            } else if (good_days.length == 3) {
-                description_string = good_days[0] + ", " + good_days[1] + " & " + good_days[2] + " are looking good!"
-            } else {
-                description_string = good_days[0] + ", " + good_days[1] + ", " + good_days[2] + " & " + good_days[3] + " are looking good!"
-            }
-
-          d3.select('#best_times').append('p').text(description_string);
+          var scores_times = data.filter(d => d.weekday !== 'NA');
+          if (scores_times.length) {
+              var periods = d3.rollups(scores_times, v => d3.mean(v, d => d.total_score), d => d.weekday);
+              var good = periods.filter(([, score]) => score < 1).slice(0, 4).map(([name]) => name);
+              var best = d3.least(periods, ([, score]) => score)[0];
+              var message = good.length
+                  ? new Intl.ListFormat('en-AU').format(good) + (good.length === 1 ? ' is' : ' are') + ' looking good!'
+                  : 'Not a great week, but ' + best + ' is your best bet.';
+              d3.select('#best_times').append('p').text(message);
+          }
 {% if has_outlook %}
           drawOutlook();
 {% endif %}
@@ -452,7 +452,7 @@ svg.append("linearGradient")
             return '<tr><td><span class="sw" style="background:' + band[1] + '"></span>' + band[0] + '</td><td>' + day.counts[i] + '</td></tr>';
         }).join('');
         var swell = day.arriving ? 'swell ' + day.swell + ' → ' + day.swell_today + ' m' : 'swell ' + day.swell + ' m';
-        var conditions = [day.rough && 'Rough', day.arriving && 'Big swell arriving'].filter(Boolean).join(' · ');
+        var conditions = [day.rough === null && 'Local weather incomplete', day.rough && 'Rough', day.arriving && 'Big swell arriving'].filter(Boolean).join(' · ');
         laneTip.html(
             '<div class="head"><b>' + d3.timeFormat('%a %-d')(start) + '</b>' +
             (day.range ? '<b class="vq-' + day.quality + '">' + day.range[0] + '–' + day.range[1] + ' m</b>' : '') + '</div>' +
@@ -503,7 +503,7 @@ svg.append("linearGradient")
             if (x1 - x0 < 12) return;
             var g = lane.append('g').style('cursor', 'pointer');
             g.append('text').attr('x', (x0 + x1) / 2).attr('y', 12).attr('text-anchor', 'middle')
-                .style('font-size', '13px').style('font-weight', 700).attr('class', 'vq-' + (day.rough ? 'poor' : day.quality))
+                .style('font-size', '13px').style('font-weight', 700).attr('class', 'vq-' + (day.rough === false ? day.quality : 'poor'))
                 .text(day.range ? day.range[0] + '–' + day.range[1] + ' m' : '–');
             // An upright bar of the matching past days, worst at the bottom: higher is clearer.
             // (Not horizontal, which would read as the course of the day.)
@@ -515,14 +515,17 @@ svg.append("linearGradient")
                     .attr('height', Math.max(2.5, h - 1.5)).attr('rx', 2).attr('class', 'vb' + i);
                 cursor -= h;
             });
-            if (day.rough) {   // the graph rates most of the day bad: never point divers at it
+            if (day.rough === null) {
+                g.append('text').attr('x', (x0 + x1) / 2).attr('y', 63).attr('text-anchor', 'middle')
+                    .style('font-size', '11px').attr('fill', '#6c757d').text('vis only');
+            } else if (day.rough) {
                 g.append('text').attr('x', (x0 + x1) / 2).attr('y', 63).attr('text-anchor', 'middle')
                     .style('font-size', '11px').attr('fill', '#b02a37').text('rough');
             } else if (day.often_great && !day.arriving && day.top) {   // at least 1 in 5 similar days were 15 m+
                 g.append('text').attr('x', (x0 + x1) / 2).attr('y', 63).attr('text-anchor', 'middle')
                     .style('font-size', '11px').attr('fill', '#084298').text('up to ' + day.top + ' m');
             }
-            if (day.arriving && !day.rough) {
+            if (day.arriving && day.rough === false) {
                 g.append('text').attr('x', (x0 + x1) / 2).attr('y', 63).attr('text-anchor', 'middle')
                     .style('font-size', '11px').attr('fill', '#b02a37').text('swell ↑');
             }

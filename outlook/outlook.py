@@ -106,7 +106,7 @@ class Day:
     swell: float
     swell_today: float
     visibilities: list
-    rough: bool = False     # the weather graph rates most of the day's daylight hours bad
+    rough: bool | None = False     # the weather graph rates most of the day's daylight hours bad
 
     @property
     def arriving(self):
@@ -178,7 +178,7 @@ class Week:
     @property
     def best(self):
         """The days with the best odds of 8 m+, leaving out rough days (never recommend one)."""
-        candidates = [d for d in self.days if not d.rough]
+        candidates = [d for d in self.days if d.rough is False]
         if not candidates:
             return []
         top = max(d.good or 0 for d in candidates)
@@ -187,6 +187,8 @@ class Week:
     @property
     def headline(self):
         if not self.best:
+            if any(d.rough is None for d in self.days):
+                return 'No recommendation with incomplete weather data'
             return 'Rough all week: check the wind and swell'
         top = self.best[0]
         every_day = len(self.best) == len(self.days)
@@ -216,6 +218,8 @@ class Week:
     @property
     def reason(self):
         if not self.best:
+            if any(d.rough is None for d in self.days):
+                return 'Some days are missing local wind or swell data.'
             return 'The graph above rates wind or swell bad for diving on every day.'
         wind, size = self.best[0].group
         if (wind, size) == ('easterly', 'small'):
@@ -227,11 +231,11 @@ class Week:
         return f'Westerlies and swell. Wait for easterlies with swell under {rules.SWELL_CUTS[0]:.1f} m.'
 
 
-def week(today=None, max_age=timedelta(hours=24), rough=frozenset(), site='NMF'):
+def week(today=None, max_age=timedelta(hours=24), rough=None, site='NMF'):
     """The next 7 days at a site, or None if it has no water body, or the forecast is missing, stale or
     can't be checked.
 
-    `rough` holds the dates ('YYYY-MM-DD') that the site's weather graph rates bad for diving.
+    `rough` maps dates to local weather flags. Missing days cannot be recommended.
     """
     place = rules.water_body(site)
     if place is None:
@@ -252,7 +256,8 @@ def week(today=None, max_age=timedelta(hours=24), rough=frozenset(), site='NMF')
         if conditions is None:
             return None
         day = today + timedelta(days=k)
-        days.append(Day(day, *conditions, reports.get(rules.group(*conditions), []), rough=day.isoformat() in rough))
+        flag = rough.get(day.isoformat()) if rough is not None else False
+        days.append(Day(day, *conditions, reports.get(rules.group(*conditions), []), rough=flag))
     return Week(days, updated, shift, group_table(reports, {d.group for d in days}), place)
 
 

@@ -167,6 +167,15 @@ class OutlookTest(TestCase):
             d.rough = True
         self.assertEqual(Week(days, timezone.now()).headline, 'Rough all week: check the wind and swell')
 
+    def test_short_weather_week_keeps_visibility_without_recommending_missing_day(self):
+        flags = {(TODAY + timedelta(k)).isoformat(): False for k in range(6)}
+        result = week(today=TODAY, rough=flags)
+        self.assertEqual(len(result.best), 6)
+        self.assertEqual(len(result.days), 7)
+        self.assertIsNone(result.days[-1].rough)
+        self.assertNotIn(result.days[-1], result.best)
+        self.assertEqual(result.days[-1].reports, 4)
+
     def test_no_outlook_when_forecast_is_stale(self):
         Conditions.objects.filter(source=Conditions.FORECAST).update(updated=timezone.now() - timedelta(days=2))
         self.assertIsNone(week(today=TODAY))
@@ -178,10 +187,10 @@ class OutlookTest(TestCase):
     def test_json_for_the_graph(self):
         with mock.patch.object(timezone, 'localdate', return_value=TODAY):
             data = self.client.get('/outlook/NMF.json').json()
-        self.assertEqual(data['headline'], 'Good all week')
+        self.assertIn('incomplete weather', data['headline'])
         self.assertEqual(len(data['days']), 7)
         self.assertEqual(data['days'][0]['counts'], [0, 1, 3, 0])
-        self.assertFalse(data['days'][0]['rough'])
+        self.assertIsNone(data['days'][0]['rough'])
         self.assertEqual(self.client.get('/outlook/XYZ.json')['X-Outlook'], 'no-rule')
         with mock.patch.object(timezone, 'localdate', return_value=TODAY):
             data = self.client.get('/outlook/RNN.json').json()

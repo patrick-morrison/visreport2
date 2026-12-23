@@ -7,7 +7,7 @@ from django.utils import timezone
 
 from report.models import Region, Site
 from .models import SiteWeather
-from .scores import hourly_scores, rough_days
+from .scores import scored_hours, daily_roughness
 
 START = datetime(2026, 12, 5)
 
@@ -38,9 +38,31 @@ class ScoresTest(TestCase):
         graph = {r['time']: int(float(r['total_score']))
                  for r in csv.DictReader(io.StringIO(self.client.get('/sites_weather/nmf/weather_csv/').content.decode()))
                  if r['total_score'] != ''}
-        mine = dict(hourly_scores(self.weather))
+        mine = {r['time']: r['total_score'] for r in scored_hours(self.weather)}
         self.assertEqual(len(mine), 48)
         self.assertEqual(mine, graph)
 
     def test_rough_days_are_mostly_bad_daylight(self):
-        self.assertEqual(rough_days(self.weather), {'2026-12-06'})
+        self.assertEqual(daily_roughness(scored_hours(self.weather)), {'2026-12-05': False, '2026-12-06': True})
+
+    def test_north_mole_red_cutoff_and_incomplete_weather(self):
+        # Two hours at the maximum and six above it gave 8 red hours on the
+        # chart but only 6 in the old outlook.
+        self.weather.weather = forecast(42, lambda h: (8, 90),
+            lambda h: 1.8 if h in (6, 7) else 2.0 if 13 <= h <= 18 else 1.2)
+        self.weather.save()
+        self.weather.refresh_from_db()
+        response = self.client.get('/sites_weather/nmf/weather_csv/')
+        rows = list(csv.DictReader(io.StringIO(response.content.decode())))
+        self.assertEqual([r['total_score'] for r in rows[6:19]].count('2'), 8)
+        self.assertEqual(rows[8]['swell_score'], '0')
+        self.assertEqual(daily_roughness(scored_hours(self.weather)), {'2026-12-05': True})
+        chart = self.client.get('/sites_weather/nmf/weather_csv/?chart=1')
+        self.assertTrue(all(r['weekday'] == 'NA' for r in csv.DictReader(io.StringIO(chart.content.decode()))))
+
+    def test_swell_stopping_early_is_not_carried_into_the_next_day(self):
+        waves = self.weather.weather['forecasts']['swell']['days'][0]['entries']
+        del waves[24:]
+        rows = list(scored_hours(self.weather))
+        self.assertEqual(len(rows), 24)
+        self.assertNotIn('2026-12-06', daily_roughness(rows))

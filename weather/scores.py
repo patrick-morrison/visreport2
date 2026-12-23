@@ -1,38 +1,57 @@
-"""The weather graph's comfort scores, in plain Python, for use outside the graph.
-
-Each forecast hour scores 0 (good), 1 (marginal) or 2 (bad), from the site's wind rose (wind speed and
-direction) and its swell thresholds: the same rules as `weather_csv`, which colours the graph.
-"""
+"""One set of hourly scores for the chart and the visibility outlook."""
 import csv
 import io
 import math
+from datetime import datetime
 
 
-def hourly_scores(site_weather):
-    """[(time 'YYYY-MM-DD HH:MM:SS', total score 0-2), ...] for the stored forecast."""
+def _period(time):
+    when = datetime.strptime(time, '%Y-%m-%d %H:%M:%S')
+    for start, end, period in [(6, 11, 'morning'), (12, 13, 'lunchtime'),
+                               (14, 16, 'afternoon'), (17, 20, 'evening')]:
+        if start <= when.hour < end:
+            return f'{when:%A} {period}'
+    return 'NA'
+
+
+def scored_hours(site_weather):
     table = {(int(r['angle']), int(r['wind'])): int(r['score'])
              for r in csv.DictReader(io.StringIO(site_weather.wind)) if r['score'] != ''}
     forecasts = site_weather.weather['forecasts']
-    wind = [e for day in forecasts['wind']['days'] for e in day['entries']]
-    swell = {e['dateTime']: e['height'] for day in (forecasts.get('swell') or {}).get('days', []) for e in day['entries']}
+    wind = (e for day in forecasts['wind']['days'] for e in day['entries'])
+    waves = {e['dateTime']: e for day in forecasts['swell']['days'] for e in day['entries']}
+    last_wave = max(waves, default='')
     marginal, worst = float(site_weather.swell_marginal), float(site_weather.swell_max)
-    scores, height = [], None
+    wave = None
     for e in wind:
-        height = swell.get(e['dateTime'], height)          # carry the last swell forward, as the graph does
-        knots = min(max(5 * math.floor(e['speed'] * 0.54 / 5), 0), 15)
+        time = e['dateTime']
+        wave = waves.get(time, wave)
+        # Fill between swell samples, never extrapolate beyond the forecast.
+        if wave is None or time > last_wave or wave['dateTime'][:10] != time[:10]:
+            continue
+        height = wave['height']
+        speed = e['speed'] * 0.54
+        knots = min(max(5 * math.floor(speed / 5), 0), 15)
         angle = 45 * round(e['direction'] / 45) % 360
         wind_score = table.get((angle, knots))
-        if height is None or wind_score is None:
+        if wind_score is None:
             continue
-        swell_score = 0 if height <= marginal else 1 if height <= worst else 2
-        scores.append((e['dateTime'], min(wind_score + swell_score, 2)))
-    return scores
+        # The site's maximum is the first red value. Compare like units and types.
+        swell_score = 2 if height >= worst else 1 if height > marginal else 0
+        yield dict(time=time, swell=height, weekday=_period(time),
+                   swell_dir_text=wave['directionText'], wind=round(speed, 1),
+                   wind_dir=e['direction'], wind_dir_text=e['directionText'],
+                   swell_score=swell_score, wind_score=wind_score,
+                   total_score=min(wind_score + swell_score, 2))
 
 
-def rough_days(site_weather, first_hour=6, last_hour=18):
-    """Dates where most daylight hours score bad (2): days the graph shows red."""
+def daily_roughness(rows):
+    """Only rate days with wind and swell scores for all 13 hours from 6am to 6pm."""
     by_day = {}
-    for time, score in hourly_scores(site_weather):
-        if first_hour <= int(time[11:13]) <= last_hour:
-            by_day.setdefault(time[:10], []).append(score)
-    return {day for day, s in by_day.items() if sum(x == 2 for x in s) * 2 > len(s)}
+    for row in rows:
+        time = row['time']
+        hour = int(time[11:13])
+        if 6 <= hour <= 18:
+            by_day.setdefault(time[:10], {})[hour] = row['total_score']
+    return {day: sum(score == 2 for score in hours.values()) >= 7
+            for day, hours in by_day.items() if len(hours) == 13}
