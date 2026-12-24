@@ -8,7 +8,9 @@ from django.views.generic.edit import FormMixin
 from .models import *
 from report.models import *
 from .forms import *
+from django.contrib import messages
 from django.contrib.auth import authenticate, login
+from django.contrib.auth.views import LoginView, redirect_to_login
 from django.contrib.auth.models import User
 from django.utils import timezone
 from outlook.models import Switch
@@ -22,6 +24,17 @@ def home(request):
 
 def about(request):
     return render(request, 'report/about.html')
+
+class PasswordLogin(LoginView):
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        messages.info(self.request, 'login_password_success', extra_tags='outcome')
+        return response
+
+    def form_invalid(self, form):
+        messages.info(self.request, 'login_password_invalid', extra_tags='outcome')
+        return super().form_invalid(form)
+
 
 class detail_site(FormMixin, generic.DetailView):
     model = Site
@@ -38,6 +51,9 @@ class detail_site(FormMixin, generic.DetailView):
         context['has_outlook'] = water_body(self.object.slug) is not None and Switch.is_on()
         return context
     def post(self, request, *args, **kwargs):
+        if not request.user.is_authenticated:
+            messages.info(request, 'report_login_required', extra_tags='outcome')
+            return redirect_to_login(request.path + '#reports', login_url='login')
         filled_form = ReportForm(request.POST)
         if filled_form.is_valid():
             report = Report()
@@ -49,7 +65,11 @@ class detail_site(FormMixin, generic.DetailView):
             report.visibility = filled_form.cleaned_data['visibility']
             report.user = request.user
             report.save()
+            messages.info(request, 'report_saved', extra_tags='outcome')
             return redirect('detail_site', self.site.slug)
+        messages.info(request, 'report_invalid', extra_tags='outcome')
+        self.object = self.get_object()
+        return self.form_invalid(filled_form)
 
 
 class list_reports(generic.ListView):

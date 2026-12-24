@@ -3,6 +3,7 @@ import re
 from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
 
+from django.contrib import messages
 from django.contrib.auth import login
 from django.contrib.auth.forms import PasswordResetForm
 from django.contrib.auth.models import User
@@ -94,6 +95,7 @@ def confirm(request, pk, token):
     if user and request.method == 'POST':
         request.session.pop(key, None)
         login(request, user)
+        messages.info(request, 'login_email_success', extra_tags='outcome')
         if target[1]:
             site = reverse('detail_site', args=[target[1]])
             return redirect(site + '#reports')

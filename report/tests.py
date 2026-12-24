@@ -23,6 +23,20 @@ class ReportPagesTest(TestCase):
             Report.objects.create(site_id='NMF' if k % 2 else 'RNN', user=user, visibility=5,
                                   date=datetime(2026, 12, 1 + k % 28, 9, tzinfo=timezone.utc))
 
+    def test_report_outcomes(self):
+        data = {'date_0': str(date.today()), 'date_1': '08', 'conditions': 'Fair', 'visibility': '26'}
+        expired = self.client.post('/NMF', data, follow=True)
+        self.assertContains(expired, "track('report_login_required')")
+        self.client.force_login(User.objects.first())
+        invalid = self.client.post('/NMF', data)
+        self.assertContains(invalid, "track('report_invalid')")
+        self.assertContains(invalid, 'Report not saved')
+        self.assertEqual(Report.objects.count(), 30)
+        saved = self.client.post('/NMF', {**data, 'visibility': '10'}, follow=True)
+        self.assertContains(saved, "track('report_saved')", count=1)
+        self.assertEqual(Report.objects.count(), 31)
+        self.assertNotContains(self.client.get('/NMF'), "track('report_saved')")
+
     def queries(self, page):
         with CaptureQueriesContext(connection) as q:
             self.assertEqual(self.client.get(page).status_code, 200)

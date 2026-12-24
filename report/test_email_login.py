@@ -45,6 +45,7 @@ class EmailLoginTests(TestCase):
             clean = first.url
             self.assertNotIn('login:', clean)
             page = browser.get(clean, secure=True)
+            self.assertNotContains(page, 'umami.padmorrison.com')
             self.assertContains(page, 'navbar-brand')
             self.assertContains(page, user.username)
             self.assertEqual(page['Referrer-Policy'], 'same-origin')
@@ -55,6 +56,7 @@ class EmailLoginTests(TestCase):
                                   secure=True, HTTP_ORIGIN='https://testserver')
             self.assertRedirects(result, '/', fetch_redirect_response=False)
             self.assertEqual(browser.session['_auth_user_id'], str(user.pk))
+            self.assertContains(browser.get('/'), "track('login_email_success')")
             self.assertContains(self.client.get(link, follow=True), 'already used')
             self.assertNotIn('_auth_user_id', self.client.session)
 
@@ -97,6 +99,13 @@ class EmailLoginTests(TestCase):
         response = Client().post(reverse('login'), {'username': 'diver', 'password': 'original',
                                                    'next': destination})
         self.assertRedirects(response, destination, fetch_redirect_response=False)
+
+    def test_password_outcomes(self):
+        invalid = self.client.post(reverse('login'), {'username': 'diver', 'password': 'wrong'})
+        self.assertContains(invalid, "track('login_password_invalid')")
+        result = self.client.post(reverse('login'), {'username': 'diver', 'password': 'original'}, follow=True)
+        self.assertContains(result, "track('login_password_success')", count=1)
+        self.assertNotContains(self.client.get('/'), "track('login_password_success')")
 
     def test_password_login_still_works_and_revokes_link(self):
         self.request_email()

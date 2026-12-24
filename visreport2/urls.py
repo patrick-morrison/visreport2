@@ -40,6 +40,7 @@ urlpatterns = [
     path('sites_weather/<slug:slug>/weather_csv/', weather_views.weather_csv, name='weather_csv'),
     # AUTH
     path('accounts/signup', views.SignUp.as_view(), name='signup'),
+    path('accounts/login/', views.PasswordLogin.as_view(), name='login'),
     path('accounts/', include('django.contrib.auth.urls')),
     path('account/', views.account, name='account'),
     # Custom redirect for sealrocks
