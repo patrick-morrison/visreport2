@@ -88,7 +88,7 @@
     
     {% include "weather/site_weather_display.html" with site_slug="MET" weather_slug="met" %}
     <p>
-    <small class="text-muted"><span id="graph-guide">Guide: <span style="color:green">green good,</span> <span style="color:red">red bad.</span> Arrows wind, line swell.</span> Tap graph for more. <a class="link-secondary" href="{% url 'detail_site' 'MET' %}{% if has_outlook %}?outlook=1{% endif %}">This is the weather for Mettams Pool.</a></small>
+    <small class="text-muted"><span id="graph-guide">Guide: <span style="color:green">green good,</span> <span style="color:red">red bad.</span> Arrows wind, line swell.</span> Tap graph for more. <a class="link-secondary" href="{% url 'detail_site' 'MET' %}">This is the weather for Mettams Pool.</a></small>
     </p>
     </section>
     <p>Underwater visibility is harder to predict. Here's what divers have reported this week:</p>

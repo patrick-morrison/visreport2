@@ -11,7 +11,8 @@ from .forms import *
 from django.contrib.auth import authenticate, login
 from django.contrib.auth.models import User
 from django.utils import timezone
-from outlook.rules import previewing, water_body
+from outlook.models import Switch
+from outlook.rules import water_body
 
 
 # Create your views here.
@@ -34,7 +35,7 @@ class detail_site(FormMixin, generic.DetailView):
         cutoff = now - timedelta(days=7)
         context['reports'] = reports
         context['needs_report'] = not any(cutoff < report.date <= now for report in reports)
-        context['has_outlook'] = water_body(self.object.slug) is not None and previewing(self.request)
+        context['has_outlook'] = water_body(self.object.slug) is not None and Switch.is_on()
         return context
     def post(self, request, *args, **kwargs):
         filled_form = ReportForm(request.POST)
@@ -64,7 +65,7 @@ class guide(generic.ListView):
     template_name = "report/guide.html"
 
     def get_context_data(self, **kwargs):
-        return super().get_context_data(has_outlook=previewing(self.request), **kwargs)
+        return super().get_context_data(has_outlook=Switch.is_on(), **kwargs)
 
     def get_queryset(self):
         seven_day_before = timezone.now() - timedelta(days=7)

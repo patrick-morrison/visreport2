@@ -210,10 +210,12 @@ class OutlookTest(TestCase):
             forecast.assert_called_once()
         self.assertTrue(Conditions.objects.filter(source=Conditions.FORECAST).exists())
 
-    def test_site_page_shows_the_outlook_only_in_preview(self):
+    def test_site_page_shows_the_outlook_by_default(self):
         from weather.models import SiteWeather
         SiteWeather.objects.create(site_id='NMF', slug='nmf')
-        self.assertNotContains(self.client.get('/NMF'), 'drawOutlook')
+        SiteWeather.objects.create(site_id='XYZ', slug='xyz')
+        self.assertNotContains(self.client.get('/XYZ'), 'drawOutlook')
+        self.assertContains(self.client.get('/NMF'), 'drawOutlook')
         self.assertContains(self.client.get('/NMF?outlook=1'), 'drawOutlook')
 
     def test_history_ships_with_the_code(self):
@@ -237,6 +239,8 @@ class OutlookTest(TestCase):
         SiteWeather.objects.create(site_id='NMF', slug='nmf')
         self.assertEqual(self.client.get('/outlook/NMF.json').status_code, 200)
         Switch.objects.update(show_outlook=False)
+        for path in ('/guide', '/NMF', '/NMF?outlook=1'):
+            self.assertNotContains(self.client.get(path), 'drawOutlook')
         self.assertEqual(self.client.get('/outlook/NMF.json')['X-Outlook'], 'off')
         self.assertNotContains(self.client.get('/sites_weather/nmf/edit/?outlook=1'), 'Days like this')
 

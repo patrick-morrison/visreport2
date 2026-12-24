@@ -38,7 +38,7 @@ def site_normal(visibilities):
 
 
 def previewing(request):
-    """The outlook is only shown when the page is opened with ?outlook=1, while it is being checked."""
+    """Keep the extra weather settings breakdown behind ?outlook=1."""
     return request.GET.get('outlook') == '1'
 
 EASTERLY = -2.0             # 3-day mean east-west wind (m/s) below this = easterly
