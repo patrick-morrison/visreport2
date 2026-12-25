@@ -1,4 +1,5 @@
 """Three account tabs. Only the active tab is a device preference."""
+import csv
 import re
 
 from django.db import transaction
@@ -13,9 +14,24 @@ def available():
     return SiteWeather.objects.exclude(site__region1_id='newcastle')
 
 
+def conditions(code, name, swell, wind):
+    if swell is None:
+        return ''
+    site = 'K XI' if code == 'KXI' else name
+    hint = f'{site} needs swell of {swell} m or less'
+    green = {(r.get('angle'), r.get('wind')) for r in csv.DictReader((wind or '').splitlines())
+             if r.get('score') == '0'}
+    if all((str(angle), speed) in green for angle in range(0, 360, 45) for speed in ('0', '5')):
+        if ('90', '10') in green and ('270', '10') not in green:
+            return hint + ' and light winds or easterlies.'
+        return hint + ' and light winds.'
+    return hint + '.'
+
+
 def choices():
-    sites = {code: {'name': name, 'weather': slug} for code, name, slug in
-             available().order_by('site__name').values_list('site_id', 'site__name', 'slug')}
+    sites = {code: {'name': name, 'weather': slug, 'conditions': conditions(code, name, swell, wind)}
+             for code, name, slug, swell, wind in available().order_by('site__name').values_list(
+                 'site_id', 'site__name', 'slug', 'swell_marginal', 'wind')}
     sites.setdefault('MET', {'name': 'Mettams Pool', 'weather': 'met'})
     sites.setdefault('CMT', {'name': 'Coogee Maritime Trail (Omeo Shipwreck)', 'weather': 'cmt'})
     return sites

@@ -1,4 +1,4 @@
-function showGuideDays(hours) {
+function showGuideDays(hours, conditions) {
     const times = document.getElementById('best_times');
     // Forecast hours and the guide date use Perth time.
     const periods = d3.groups(hours.filter(d => d.time >= "{% now 'Y-m-d H:00:00' %}"), d => d.weekday)
@@ -19,7 +19,13 @@ function showGuideDays(hours) {
         summary.textContent = sea + ' and ' + breeze + ' on:';
         times.append(summary);
     } else {
-        times.textContent = 'No clear window this week.';
+        if (conditions) {
+            const hint = document.createElement('small');
+            hint.className = 'd-block text-muted';
+            hint.textContent = conditions;
+            times.append(hint);
+        }
+        times.append('No clear window this week.');
     }
     for (const [day, names] of d3.group(good, name => name.split(' ')[0])) {
         const row = document.createElement('div');
@@ -68,8 +74,16 @@ function showGuideDays(hours) {
         date.textContent = today;
         if (!form) {
             const original = ['MET', 'CMT', 'add'][tabs.indexOf(code)];
-            const query = code === original ? '' : '?next=' + encodeURIComponent('/guide?save=' + original + '.' + code);
+            const saving = code !== original || selection?.site === code;
+            const target = '/guide?save=' + (code === original ? 'add' : original) + '.' + code;
+            const query = saving ? '?next=' + encodeURIComponent(target) : '';
             find('account-access').href = "{% url 'login' %}" + query;
+            if (saving) {
+                const link = document.createElement('a');
+                link.href = find('account-access').href;
+                link.textContent = 'Log in to save this site';
+                date.replaceChildren(link);
+            }
             find('account-signup').href = "{% url 'signup' %}" + query;
         }
 
@@ -92,7 +106,7 @@ function showGuideDays(hours) {
         }
         if (active === code) return;
         active = code;
-        drawWeather(code, ...urls(code)).then(() => {
+        drawWeather(code, ...urls(code), sites[code].conditions).then(() => {
             if (active === code) warmTabs();
         });
     }

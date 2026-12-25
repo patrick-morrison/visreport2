@@ -171,7 +171,7 @@ async function loadOutlook(url, signal) {
     return response.json();
 }
 let weatherRequest;
-function drawWeather(site, weatherUrl, outlookUrl) {
+function drawWeather(site, weatherUrl, outlookUrl, conditions) {
     if (weatherRequest) weatherRequest.abort();
     weatherRequest = new AbortController();
     const signal = weatherRequest.signal;
@@ -460,7 +460,7 @@ svg.append("linearGradient")
           if (cached) return;  // No recommendations based on an older forecast.
           var scores_times = data.filter(d => d.weekday !== 'NA');
           {% if guide_options %}
-          showGuideDays(scores_times);
+          showGuideDays(scores_times, conditions);
           {% else %}
           if (scores_times.length) {
               var periods = d3.rollups(scores_times, v => d3.mean(v, d => d.total_score), d => d.weekday);

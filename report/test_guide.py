@@ -23,6 +23,14 @@ class GuideTests(TestCase):
                                        location={'type': 'Point', 'coordinates': [115, -32]})
             SiteWeather.objects.create(site=site, slug=slug.lower())
 
+    def test_exposed_site_conditions(self):
+        from .guide_sites import conditions
+        wind = 'angle,wind,score\n' + ''.join(
+            f'{angle},{speed},{0 if speed < 10 else 2}\n'
+            for angle in range(0, 360, 45) for speed in (0, 5, 10, 15))
+        self.assertEqual(conditions('KXI', 'K XI Submarine wreck', '1.2', wind),
+                         'K XI needs swell of 1.2 m or less and light winds.')
+
     def test_save_from_site(self):
         self.assertContains(self.client.get('/WOO'), 'Save to guide')
         def add(code):
