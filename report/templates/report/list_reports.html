@@ -13,7 +13,7 @@
                 <th scope="col">Date/Time</th>
                 <th scope="col">Site</th>
                 <th class="d-none d-lg-table-cell" scope="col">Visibility (m)</th>
-                <th class="d-lg-none" scope="col">Vis (m)</th>
+                <th class="d-lg-none" scope="col">Vis</th>
                 <th scope="col">Conditions</th>
                 <th scope="col">Comment</th>
                 <th class="d-none d-lg-table-cell" scope="col">Reported by</th>
@@ -37,7 +37,7 @@
                 <td class="report-site"><a class="link-dark" href="{% url 'detail_site' report.site.slug %}">{{ report.site.name }}</a><small class="text-muted d-none d-lg-inline"> ({{ report.site.slug }})</small></td>
                 <td class="report-vis">{{ report.visibility }}<span class="d-lg-none"> m</span></td>
                 <td class="report-conditions">{{ report.conditions }}</td>
-                <td class="report-comment{% if not report.comments %} d-none d-lg-table-cell{% endif %}">{{ report.comments|default:"-" }}
+                <td class="report-comment">{{ report.comments|default:"-" }}
 
                 </td>
                 <td class="report-user">@{{report.user}}
