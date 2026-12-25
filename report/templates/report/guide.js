@@ -45,7 +45,9 @@ function showGuideDays(hours) {
         if (form) form.hidden = !pending;
         if (login) {
             login.hidden = !pending;
-            find('account-access').href = login.href = "{% url 'login' %}?next=" + encodeURIComponent(pending);
+            const query = pending ? '?next=' + encodeURIComponent(pending) : '';
+            find('account-access').href = login.href = "{% url 'login' %}" + query;
+            find('account-signup').href = "{% url 'signup' %}" + query;
         }
 
         const bar = open.parentNode;
