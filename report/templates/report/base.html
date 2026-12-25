@@ -16,12 +16,12 @@
     integrity="sha384-1BmE4kWBq78iYhFldvKuhfTAU6auU8tT94WrHftjDbrCEXSU1oBoqyl2QvZ6jIW3" crossorigin="anonymous">
 
     {% if request.resolver_match.url_name != 'email_confirm' and request.resolver_match.url_name != 'password_reset_confirm' %}
-    <script defer data-performance="true" data-errors="true" src="https://umami.padmorrison.com/script.js" data-website-id="26bc729e-912a-4d40-a499-229bea112597"></script>
-    <script defer src="{% static 'js/navigation.js' %}"></script>
+    <script async data-performance="true" data-errors="true" src="https://umami.padmorrison.com/script.js" data-website-id="26bc729e-912a-4d40-a499-229bea112597"></script>
+    <script defer src="{% static 'js/navigation.js' %}?v=2"></script>
     {% for message in messages %}
       {% if message.extra_tags == 'outcome' %}
         <script>
-          document.addEventListener('DOMContentLoaded', () => window.umami?.track('{{ message|escapejs }}'));
+          document.addEventListener('DOMContentLoaded', () => window.trackNavigation?.('{{ message|escapejs }}'));
         </script>
       {% endif %}
     {% endfor %}

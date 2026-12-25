@@ -23,6 +23,20 @@ class GuideTests(TestCase):
                                        location={'type': 'Point', 'coordinates': [115, -32]})
             SiteWeather.objects.create(site=site, slug=slug.lower())
 
+    def test_saved_forecast_and_search_are_in_page(self):
+        from django.utils import timezone
+        from weather.tests import forecast
+        GuidePreferences.objects.create(user=self.user, sites=['MET', 'CMT', 'WOO'])
+        SiteWeather.objects.filter(site_id='WOO').update(
+            weather=forecast(48, lambda h: (10, 90), lambda h: 1.2), weather_updated=timezone.now())
+        self.assertEqual(self.client.get('/guide').context['guide_options']['forecasts'], {})
+        self.client.force_login(self.user)
+        page = self.client.get('/guide')
+        self.assertContains(page, 'value="SCR"')
+        charts = page.context['guide_options']['forecasts']
+        self.assertEqual(list(charts), ['WOO'])
+        self.assertEqual(len(charts['WOO'].splitlines()), 49)
+
     def test_exposed_site_conditions(self):
         from .guide_sites import conditions
         wind = 'angle,wind,score\n' + ''.join(

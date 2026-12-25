@@ -16,6 +16,7 @@ from django.utils import timezone
 from outlook.models import Switch
 from outlook.rules import water_body
 from . import guide_sites
+from weather.views import saved_charts
 
 
 # Create your views here.
@@ -98,6 +99,7 @@ class guide(generic.ListView):
             'tabs': guide_sites.tabs(self.request.user, sites),
             'selection': self.request.session.pop('guide_selection', None),
         }
+        options['forecasts'] = saved_charts(options['tabs']) if self.request.user.is_authenticated else {}
         return super().get_context_data(has_outlook=Switch.is_on(), guide_options=options, **kwargs)
 
     def post(self, request):

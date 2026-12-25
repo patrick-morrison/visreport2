@@ -3,12 +3,6 @@
 
   var recentEvents = new Map();
   var queuedEvents = [];
-  var flushTimer = null;
-
-  function canTrack() {
-    return typeof window.umami === "object" && typeof window.umami.track === "function";
-  }
-
   function sanitizeValue(value) {
     if (value === null || value === undefined) {
       return "";
@@ -39,39 +33,20 @@
 
     var safePayload = sanitizePayload(payload);
 
-    if (canTrack()) {
-      window.umami.track(safeName, safePayload);
-      return;
+    // Optional analytics must never block a chart or poll a blocked script.
+    try {
+      if (typeof window.umami?.track === "function") {
+        Promise.resolve(window.umami.track(safeName, safePayload)).catch(() => {});
+      } else if (document.readyState !== "complete" && queuedEvents.length < 30) {
+        queuedEvents.push([safeName, safePayload]);
+      }
+    } catch {
+      // Content blockers can also supply a throwing stub.
     }
-
-    queuedEvents.push([safeName, safePayload]);
-    scheduleFlush();
   }
 
   function flushQueue() {
-    if (!canTrack() || queuedEvents.length === 0) {
-      return;
-    }
-
-    while (queuedEvents.length > 0) {
-      var event = queuedEvents.shift();
-      window.umami.track(event[0], event[1]);
-    }
-
-    if (flushTimer) {
-      clearInterval(flushTimer);
-      flushTimer = null;
-    }
-  }
-
-  function scheduleFlush() {
-    if (flushTimer) {
-      return;
-    }
-
-    flushTimer = setInterval(function () {
-      flushQueue();
-    }, 1000);
+    queuedEvents.splice(0).forEach(event => trackNow(...event));
   }
 
   function shouldTrack(throttleKey, throttleMs) {

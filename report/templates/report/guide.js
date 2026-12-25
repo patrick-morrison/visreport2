@@ -41,7 +41,7 @@ function showGuideDays(hours, conditions) {
 }
 
 (() => {
-    const {sites, selection, tabs} = JSON.parse(document.getElementById('guide-options').textContent);
+    const {sites, selection, tabs, forecasts} = JSON.parse(document.getElementById('guide-options').textContent);
     const find = id => document.getElementById(id);
     const open = find('find-toggle'), picker = find('guide-picker'), slot = find('guide-slot');
     const input = find('guide-search'), results = find('guide-matches'), date = find('guide-date');
@@ -100,7 +100,8 @@ function showGuideDays(hours, conditions) {
             tab.setAttribute('aria-label', name(id));
             tab.setAttribute('aria-pressed', id === code);
             tab.onclick = () => {
-                if (id === active) return;
+                if (id === active && !find('weather-section').hidden) return;
+                if (id === active) active = null;
                 choose(id);
                 bar.querySelector('[aria-pressed=true]').focus({preventScroll:true});
             };
@@ -122,26 +123,23 @@ function showGuideDays(hours, conditions) {
         }
     }
 
+    const choices = results.querySelectorAll('button');
     function search() {
-        results.replaceChildren();
         const query = input.value.trim().toLowerCase();
-        for (const id of Object.keys(sites)) {
-            if (tabs.includes(id)) continue;
-            if (!(id + ' ' + name(id) + ' ' + sites[id].name).toLowerCase().includes(query)) continue;
-            const option = document.createElement('button');
-            option.type = 'button';
-            const abbr = document.createElement('small');
-            abbr.textContent = id;
-            option.append(name(id), abbr);
-            option.onclick = () => {
-                saveSite(id, Number(slot.value));
-                open.focus({preventScroll:true});
-            };
-            results.append(option);
+        for (const option of choices) {
+            const id = option.value;
+            const terms = [id, name(id), sites[id].name].join(' ').toLowerCase();
+            option.hidden = tabs.includes(id) || !terms.includes(query);
         }
-        if (!results.childElementCount) results.innerHTML = '<small class="d-block p-2">No matching site.</small>';
+        find('guide-empty').hidden = !!results.querySelector('button:not([hidden])');
         results.scrollTop = 0;
     }
+    results.onclick = event => {
+        const option = event.target.closest('button');
+        if (!option) return;
+        saveSite(option.value, Number(slot.value));
+        open.focus({preventScroll:true});
+    };
 
     open.onclick = () => {
         if (!picker.hidden) return closePicker();
@@ -152,13 +150,16 @@ function showGuideDays(hours, conditions) {
         picker.hidden = false;
         open.setAttribute('aria-expanded', 'true');
         input.value = '';
+        input.focus();
         search();
-        input.focus({preventScroll:true});
     };
     input.oninput = search;
     input.onkeydown = event => {
-        if (event.key === 'Enter') results.firstElementChild?.click();
-        if (event.key === 'ArrowDown') results.firstElementChild?.focus();
+        if (event.key !== 'Enter' && event.key !== 'ArrowDown') return;
+        event.preventDefault();
+        const first = results.querySelector('button:not([hidden])');
+        if (event.key === 'Enter') first?.click();
+        else first?.focus();
     };
     document.addEventListener('keydown', event => {
         if (event.key === 'Escape' && !picker.hidden) {
@@ -198,6 +199,10 @@ function showGuideDays(hours, conditions) {
         }
     }
 
+    // Seed only fresh saved tabs, using the same rows as the weather endpoint.
+    for (const [id, csv] of Object.entries(forecasts)) {
+        forecastFor(urls(id)[0], async () => parseForecast(csv));
+    }
     const last = preference('visreport-guide');
     const initial = tabs.includes(last) ? last : tabs[0];
     if (selection && Object.hasOwn(sites, selection.site) && !tabs.includes(selection.site)) {

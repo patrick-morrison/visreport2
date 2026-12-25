@@ -1,5 +1,6 @@
     <!-- Load d3.js -->
-<script src="https://d3js.org/d3.v7.min.js"></script>
+{% load static %}
+<script src="{% static 'js/vendor/d3-7.9.2.min.js' %}"></script>
 
 <!-- Create a div where the graph will take place -->
 <div class="weather-tools">
@@ -166,7 +167,7 @@ function forecastFor(url, load, signal) {
     {% endif %}
 }
 async function loadOutlook(url, signal) {
-    const response = await fetch(url, {signal});
+    const response = await forecastResponse(url, {signal});
     if (response.status !== 200) throw new Error('No outlook');
     return response.json();
 }

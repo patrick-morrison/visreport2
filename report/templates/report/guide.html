@@ -91,9 +91,9 @@
 #guide-picker { position:absolute; top:100%; right:0; z-index:1100; width:min(100%,380px); background:white;
   border:1px solid #d9dfe8; border-radius:8px; box-shadow:0 6px 18px #15213521; overflow:hidden; }
 #guide-search { border:none; border-radius:0; border-bottom:1px solid #e5e8ed; padding:11px 14px; box-shadow:none; }
-#guide-matches { max-height:min(212px,30vh); overflow-y:auto; padding:3px; }
+#guide-matches { max-height:212px; overflow-y:auto; padding:3px; }
 #guide-slot { background-color:#f7f8fa; border:0; border-top:1px solid #e5e8ed; border-radius:0; padding:10px 32px 10px 14px; color:#505d7d; }
-#guide-matches button { display:flex; justify-content:space-between; gap:8px; width:100%; background:white; color:#354463; border:0; padding:9px 11px; font-size:15px; border-radius:4px; text-align:left; }
+#guide-matches button:not([hidden]) { display:flex; justify-content:space-between; gap:8px; width:100%; background:white; color:#354463; border:0; padding:9px 11px; font-size:15px; border-radius:4px; text-align:left; }
 #guide-matches button:is(:hover,:focus-visible) { background:#f0f3f8; }
 #guide-matches small { color:#68717c; }
 #guide #best_times { font-size:15px; line-height:24px; margin:4px 0 12px; }
@@ -125,7 +125,12 @@
       </div>
       <div id="guide-picker" hidden>
         <input id="guide-search" class="form-control" type="search" placeholder="Search dive sites" aria-label="Search dive sites" autocomplete="off">
-        <div id="guide-matches"></div>
+        <div id="guide-matches">
+          {% for code, site in guide_options.sites.items %}
+            <button type="button" value="{{ code }}">{% if code == 'CMT' %}Omeo Shipwreck{% else %}{{ site.name }}{% endif %}<small>{{ code }}</small></button>
+          {% endfor %}
+          <small id="guide-empty" class="p-2" hidden>No matching site.</small>
+        </div>
         <select id="guide-slot" class="form-select form-select-sm" aria-label="Choose a tab"></select>
       </div>
     </div>

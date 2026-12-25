@@ -1,7 +1,8 @@
 {% extends 'report/base.html' %}
 {% block content %}
 
-<script src="https://d3js.org/d3.v7.min.js"></script>
+{% load static %}
+<script src="{% static 'js/vendor/d3-7.9.2.min.js' %}"></script>
 <div class = 'container' style = "max-width:40em">
     <br>
     <a style ='color: unset; text-decoration: unset;' href = "{%url 'detail_site' siteweather.site.slug%}"><h2>Weather for {{siteweather.site.name}} <small class="text-muted">({{siteweather.site.slug}})</small></h2></a>

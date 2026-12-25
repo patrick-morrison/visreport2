@@ -26,16 +26,16 @@ class ReportPagesTest(TestCase):
     def test_report_outcomes(self):
         data = {'date_0': str(date.today()), 'date_1': '08', 'conditions': 'Fair', 'visibility': '26'}
         expired = self.client.post('/NMF', data, follow=True)
-        self.assertContains(expired, "track('report_login_required')")
+        self.assertContains(expired, "window.trackNavigation?.('report_login_required')")
         self.client.force_login(User.objects.first())
         invalid = self.client.post('/NMF', data)
-        self.assertContains(invalid, "track('report_invalid')")
+        self.assertContains(invalid, "window.trackNavigation?.('report_invalid')")
         self.assertContains(invalid, 'Report not saved')
         self.assertEqual(Report.objects.count(), 30)
         saved = self.client.post('/NMF', {**data, 'visibility': '10'}, follow=True)
-        self.assertContains(saved, "track('report_saved')", count=1)
+        self.assertContains(saved, "window.trackNavigation?.('report_saved')", count=1)
         self.assertEqual(Report.objects.count(), 31)
-        self.assertNotContains(self.client.get('/NMF'), "track('report_saved')")
+        self.assertNotContains(self.client.get('/NMF'), "window.trackNavigation?.('report_saved')")
 
     def queries(self, page):
         with CaptureQueriesContext(connection) as q:
