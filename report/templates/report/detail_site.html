@@ -2,23 +2,21 @@
 {% block content %}
 
 <div class = container style = "max-width:70em">
-</br>
-<h2>{{site.name}} <small class="text-muted">({{site.slug}})</small></h2>
 
-<p class="lead">
-    {{site.description}} 
-</p>
-<p>
-{%if site.link%}<a href="{{site.link}}" class="btn btn-light btn-sm" target="_blank">🔗 More info {{site.link_caption}}</a>{%endif%}
-</p>
+<h2 class="h4 mt-3">{{site.name}} <small class="text-muted">({{site.slug}})</small></h2>
+
+{% if site.description %}<p class="mb-2">
+    {{site.description}}
+</p>{% endif %}
+{%if site.link%}<p><a href="{{site.link}}" class="btn btn-light btn-sm" target="_blank">🔗 More info {{site.link_caption}}</a></p>{%endif%}
 
 {%if site.weather %}
 <section id="weather-section" hidden>
 {% include "weather/site_weather_display.html" with site_slug=site.slug weather_slug=site.weather.slug %}
 <p>
-<small class="text-muted" id="graph-guide">Guide: <span style="color:green">green good,</span> <span style="color:red">red bad.</span> Arrows wind, line swell.</small><br>
+<small class="text-muted" id="graph-guide">Guide: <span style="color:green">green good,</span> <span style="color:red">red bad.</span> Arrows wind, line swell.</small></p>
 <div id="best_times"></div>
-<a href="{%url 'siteweatheredit' site.weather.slug %}" class="btn btn-success btn-sm">Click here to see weather details</a>
+<p><a href="{%url 'siteweatheredit' site.weather.slug %}" class="link-secondary small">Weather details</a>
 </p>
 </section>
 {%endif%}
@@ -50,25 +48,5 @@
 
 
 </div>
-
-</div>
-
-<script>
-$('select[name="date_0"]').on('keyup input', function() {
-    $('select[name="date_0"]').not(this).val($(this).val());
-});
-$('select[name="date_1"]').on('keyup input', function() {
-    $('select[name="date_1"]').not(this).val($(this).val());
-});
-$('input[name="visibility"]').on('keyup input', function() {
-    $('input[name="visibility"]').not(this).val($(this).val());
-});
-$('select[name="conditions"]').on('keyup input', function() {
-    $('select[name="conditions"]').not(this).val($(this).val());
-});
-$('input[name="comments"]').on('keyup input', function() {
-    $('input[name="comments"]').not(this).val($(this).val());
-});
-</script>
 
 {% endblock %}

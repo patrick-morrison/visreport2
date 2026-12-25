@@ -2,13 +2,12 @@
 {% load static %}
 {% block content %}
 <div class = container style = "max-width:70em">
-    <br>
+    <h2 class="h4 mt-3 mb-3">All {{ paginator.count }} reports</h2>
 
-    <h2>All {{ paginator.count }} reports</h2>
+    {% include 'report/report_rows.html' %}
+<div class="table-responsive">
 
-    <div class="table-responsive">
-
-        <table class="table table-borderless caption-top ">
+        <table class="table table-borderless report-rows">
             <thead>
               <tr>
                 <th scope="col">Date/Time</th>
@@ -33,15 +32,15 @@
                 {%else%}
               <tr id="report-{{ report.pk }}" class="table-danger">
                 {%endif%}
-                <th scope='row' class="d-none d-lg-table-cell" scope="col">{{report.date}}</th>
-                <th scope='row' class="d-lg-none" scope="col">{{ report.date|date:"j-M-y" }}   {{ report.date|time:"g a" }}</th>
-                <td><a style="color:black; text-decoration:none" onmouseover="style='text-decoration:underline'" onmouseout="style='text-decoration:none;color:black;'" href = "{%url 'detail_site' report.site.slug%}">{{report.site.name}} <small><i>({{report.site.slug}})</small></i></a></td>
-                <td>{{report.visibility }}</td>
-                <td>{{report.conditions }}</td>
-                <td>{%if report.comments%}{{report.comments }}{%else%}-{%endif%}
+                <th scope="row" class="d-none d-lg-table-cell">{{report.date}}</th>
+                <th scope="row" class="d-lg-none report-date">{{ report.date|date:"j M y" }} {{ report.date|date:"gA"|lower }}</th>
+                <td class="report-site"><a class="link-dark" href="{% url 'detail_site' report.site.slug %}">{{ report.site.name }}</a><small class="text-muted d-none d-lg-inline"> ({{ report.site.slug }})</small></td>
+                <td class="report-vis">{{ report.visibility }}<span class="d-lg-none"> m</span></td>
+                <td class="report-conditions">{{ report.conditions }}</td>
+                <td class="report-comment{% if not report.comments %} d-none d-lg-table-cell{% endif %}">{{ report.comments|default:"-" }}
 
                 </td>
-                <td>@{{report.user}}
+                <td class="report-user">@{{report.user}}
                     {%if report.user.username == user.username%}
                     <a href="javascript:
                     {

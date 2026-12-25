@@ -76,62 +76,95 @@
 
 </style>
 
-<div class = container style = "max-width:70em">
-    <br>
-    <h4>Welcome to Vis.Report</h4>
-    {% if request.user.username == 'AlecZander' %}
-    <p><b>Alec don't forget your jumper and wetsuit!!</b></p>
-    {%endif%} 
+<style>
+#guide { max-width:730px; padding:0 16px; color:#222a36; }
+#guide h1 { font-size:20px; font-weight:650; margin:0; letter-spacing:-.4px; }
+#guide h2 { font-size:17px; font-weight:650; margin:0; }
+#guide .guide-head { display:flex; align-items:center; justify-content:space-between; height:46px; margin-top:10px; }
+#guide .guide-head a, #guide .guide-head button { color:#198754; border:0; background:none; font-size:14px; padding:0; text-decoration:underline; }
+.guide-switch { display:flex; gap:14px; align-items:center; border-bottom:1px solid #dde1e6; margin-bottom:12px; }
+.guide-switch button { min-width:0; height:44px; padding:0; color:#626b78; background:none; border:0; border-bottom:2px solid transparent;
+    margin-bottom:-1px; font-size:15px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.guide-switch [aria-pressed=true] { border-color:#505d7d; color:#354463; font-weight:600; }
+.guide-switch #find-toggle { margin-left:auto; flex:0 0 36px; color:#505d7d; font-size:23px; }
+.guide-switch.three { gap:10px; }
+.guide-switch.three button:not(#find-toggle) { font-size:14px; }
+#guide-picker { position:absolute; top:100%; right:0; z-index:1100; width:min(100%,380px); background:white;
+  border:1px solid #d9dfe8; border-radius:8px; box-shadow:0 6px 18px #15213521; overflow:hidden; }
+#guide-search { border:none; border-radius:0; border-bottom:1px solid #e5e8ed; padding:11px 14px; box-shadow:none; }
+#guide-matches { max-height:min(212px,30vh); overflow-y:auto; padding:3px; }
+#guide-slot { background-color:#f7f8fa; border:0; border-top:1px solid #e5e8ed; border-radius:0; padding:10px 32px 10px 14px; color:#505d7d; }
+#guide-matches button { display:flex; justify-content:space-between; gap:8px; width:100%; background:white; color:#354463; border:0; padding:9px 11px; font-size:15px; border-radius:4px; text-align:left; }
+#guide-matches button:is(:hover,:focus-visible) { background:#f0f3f8; }
+#guide-matches small { color:#68717c; }
+#guide-site {display:inline-block;max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}
+#guide #best_times { height:72px; overflow:auto; font-size:15px; line-height:24px; margin:4px 0 12px; }
+#guide #best_times b { display:inline-block; width:110px; }
+#guide .weather-tools { border-top:1px solid #dde1e6; }
+#guide .guide-note { font-size:13px; margin:5px 0 16px; color:#626b78; }
+#guide .dive { display:grid; grid-template-columns:48px minmax(0,1fr) 50px 77px; align-items:baseline; padding:8px 0;
+    border-bottom:1px solid #e7eaf0; line-height:1.3; font-size:14px; color:inherit; text-decoration:none; }
+#guide .dive:hover { background:#f6f7fa; }
+#guide .dive b { font-size:16px; font-variant-numeric:tabular-nums; }
+#guide .dive small { font-size:13px; color:#68717c; }
+#guide .dive time { text-align:right; font-size:13px; color:#68717c; }
+@media(max-width:360px) {
+  #guide h1 { font-size:17px; }
+  #guide .guide-head a, #guide .guide-head button { font-size:13px; }
+  #guide .weather-tools strong { font-size:14px; }
+}
+</style>
+<main id="guide" class="container">
+    {% if request.user.username == 'AlecZander' %}<p><b>Alec don't forget your jumper and wetsuit!!</b></p>{% endif %}
+    <div class="guide-head">
+      <h1>Perth dive guide</h1>
+      <small id="guide-date" class="text-muted" role="status">{% now 'D j M' %}</small>
+      {% if user.is_authenticated %}
+        <form id="guide-save" hidden method="post">{% csrf_token %}<button type="submit">Save site</button></form>
+      {% else %}
+        <a id="guide-login" hidden href="{% url 'login' %}">Log in to save</a>
+      {% endif %}
+    </div>
+    <div class="position-relative" id="guide-controls">
+      <div class="guide-switch" role="group" aria-label="Forecast sites">
+        <button type="button" id="find-toggle" aria-label="Find a site or change tabs" aria-expanded="false" aria-controls="guide-picker">+</button>
+      </div>
+      <div id="guide-picker" hidden>
+        <input id="guide-search" class="form-control" type="search" placeholder="Search dive sites" aria-label="Search dive sites" autocomplete="off">
+        <div id="guide-matches"></div>
+        <select id="guide-slot" class="form-select form-select-sm" aria-label="Choose a tab"></select>
+      </div>
+    </div>
     <section id="weather-section" hidden>
-    <p>For most Perth dive sites you want low swell and easterly winds. If the graph is green, it will be nice.</p>
-    <div id="best_times"></div>
-    
-    {% include "weather/site_weather_display.html" with site_slug="MET" weather_slug="met" %}
-    <p>
-    <small class="text-muted"><span id="graph-guide">Guide: <span style="color:green">green good,</span> <span style="color:red">red bad.</span> Arrows wind, line swell.</span> Tap graph for more. <a class="link-secondary" href="{% url 'detail_site' 'MET' %}">This is the weather for Mettams Pool.</a></small>
-    </p>
+      <small class="text-muted d-flex gap-1 align-items-baseline"><span>Better windows at</span> <a id="guide-site" class="link-secondary" href="{% url 'detail_site' 'MET' %}">Mettams Pool</a></small>
+      <div id="best_times"></div>
+      {% include "weather/site_weather_display.html" with site_slug="MET" weather_slug="met" %}
+      <p class="guide-note"><span id="graph-guide">Guide: <span style="color:green">green good,</span> <span style="color:red">red bad.</span> Arrows wind, line swell.</span><br>
+      {% if has_outlook %}Visibility is an estimate. Tap a day for details.{% else %}Tap the graph for details.{% endif %}</p>
     </section>
-    {% if object_list %}<p>Underwater visibility is harder to predict. Here's what divers have reported this week:</p>{% endif %}
+    {{ guide_options|json_script:"guide-options" }}
+    <script>{% include "report/guide.js" %}</script>
 
-    <div class="table-responsive">
-
-                {% if object_list %}
-                <ul>
-                {% for report in object_list %}
-                <li>
-                    {%if report.visibility > 15.9%}
-                    <span class="text-primary">
-                {%elif report.visibility > 7.9%}
-                <span class="text-success">
-                {%elif report.visibility > 2.9%}
-                <span class="text-warning">
-                {%else%}
-                <span class="text-danger">
-                {%endif%}
-                <b>{{report.visibility }}m and {{report.conditions }} </b></span> at
-                     <a style="color:black; text-decoration:none" onmouseover="style='text-decoration:underline'" onmouseout="style='text-decoration:none;color:black;'" href = "{%url 'detail_site' report.site.slug%}">{{report.site.name}} <small><i>({{report.site.slug}})
-                     </small></i></a>
-                    - @{{report.user}} {{report.since}}</li>
-                {% endfor %}
-                </ul>
-                {% else %}
-                <div class="mb-3"><span>No reports this week.</span>
-                    {% if user.is_authenticated %}<a class="link-success" href="{%url 'home'%}">Add a report</a>
-                    {% else %}<a class="link-success" href="{%url 'login'%}">Log in to add a report</a>{% endif %}
-                    {% include "report/report_audience.html" %}
-                </div>
-                {% endif %}
-        <p><a class="link-dark" href = "{%url 'list'%}">See the full list here</a>, or view <a class="link-dark" href = "{%url 'home'%}">the map</a> below.</p>
-
-        <p>Tap the bubbles for more information, then tap the popup text to see site details and vis reports.
-            {% if object_list and not user.is_authenticated %}
-              <a class="link-success" href="{%url 'login'%}">Log in to make your own reports.</a>
-            {% endif %}</p>
-
-        <div id="map"></div>
-
-
-</div>
+    <section class="border-top pt-3 mb-3">
+      <div class="d-flex justify-content-between align-items-baseline mb-1">
+        <h2>Recent Perth reports</h2><a class="link-secondary small" href="{% url 'list' %}">All reports</a>
+      </div>
+      {% now "Y-m-d" as today %}
+      {% for report in object_list %}
+        <a class="dive" href="{% url 'detail_site' report.site.slug %}">
+          <b style="color:{% if report.visibility >= 16 %}#1654ba{% elif report.visibility >= 8 %}#198754{% elif report.visibility >= 3 %}#946400{% else %}#ba383b{% endif %}">{{ report.visibility }} m</b>
+          <span class="pe-1">{% if report.site_id == 'CMT' %}Omeo Shipwreck{% else %}{{ report.site.name }}{% endif %}</span>
+          <small>{{ report.conditions }}</small>
+          <time datetime="{{ report.date|date:'c' }}">{% if report.date|date:'Y-m-d' == today %}Today{% else %}{{ report.date|date:'D' }}{% endif %} {{ report.date|date:'gA'|lower }}</time>
+        </a>
+      {% empty %}
+        <span class="small">No reports this week.</span>
+      {% endfor %}
+      {% if user.is_authenticated %}<a class="link-success small {% if object_list %}d-inline-block mt-2{% endif %}" href="{% url 'home' %}">Add a report</a>
+      {% else %}<a class="link-success small {% if object_list %}d-inline-block mt-2{% endif %}" href="{% url 'login' %}">Log in to add a report</a>{% endif %}
+      {% if not object_list %}{% include "report/report_audience.html" %}{% endif %}
+    </section>
+    <div id="map"></div>
 
 <script>
     var map = L.map('map', {
@@ -141,7 +174,7 @@
     var voyagerTile  = 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png?key=cb1_2myl_1_31461085fa422f814744aaaf';
     var positronTile = 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png?key=cb1_2myl_1_31461085fa422f814744aaaf';
     var tileAttrib = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>';
-    var mapCbMode = localStorage.getItem('visreport-colorblind') === '1';
+    var mapCbMode = preference('visreport-colorblind') === '1';
 
     var baseLayer = L.tileLayer(mapCbMode ? positronTile : voyagerTile, {
         attribution: tileAttrib, subdomains: 'abcd', maxZoom: 17
@@ -276,9 +309,9 @@
 </script>
 
 <hr>
-<p class="text-muted"><small>
+<p class="text-muted text-end"><small>
     The data behind this site is <a href="{% url 'about' %}">open for analysis</a> and can be used to explore how wind, swell, and other factors affect underwater visibility (<a href="https://padmorrison.com/posts/2021-09-05-predicting-underwater-visibility/" target="_blank">see this analysis</a>).
     You can also see how the weather forecasting code works (<a href="https://padmorrison.com/posts/2022-04-16-visualising-weather-forecasts-for-diving-and-snorkelling/" target="_blank">see how this is coded</a>).
 </small></p>
-
+</main>
 {% endblock %}

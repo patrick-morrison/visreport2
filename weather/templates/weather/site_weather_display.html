@@ -2,9 +2,10 @@
 <script src="https://d3js.org/d3.v7.min.js"></script>
 
 <!-- Create a div where the graph will take place -->
-<div style="display:flex; justify-content:flex-end; gap:8px; margin-bottom:6px;">
-  <button id="cb-toggle" class="btn btn-outline-secondary btn-sm" style="font-size:0.8rem; padding: 5px 12px;" onclick="toggleColorblind()">◐ Colours</button>
-  <button id="graph-toggle" class="btn btn-outline-secondary btn-sm" style="font-size:0.8rem; padding: 5px 12px;" onclick="toggleGraphView()">⇔ Fit week</button>
+<div class="weather-tools">
+  {% if guide_options %}<strong class="me-auto">This week</strong>{% endif %}
+  <button id="cb-toggle" type="button" onclick="toggleColorblind()">◐ Colours</button>
+  <button id="graph-toggle" type="button" onclick="toggleGraphView()">⇔ Fit week</button>
 </div>
 <div id="forecast-status" role="status" class="text-danger fw-bold"></div>
 <div id="wind_plot_wrapper" style="overflow-x: scroll; width: 100%; position: relative;">
@@ -19,6 +20,10 @@
   .fit-week .vis-lane g text:first-child { font-size: 18px !important; }
   .fit-week .vis-lane g text:not(:first-child) { font-size: 14px !important; }
 }
+.weather-tools { display:flex; align-items:center; justify-content:flex-end; gap:4px; }
+.weather-tools button { border:0; border-radius:5px; color:#505d7d; background:transparent; height:42px;
+  flex:0 0 94px; padding:0; white-space:nowrap; font-size:13px; }
+.weather-tools button:is(:hover,:active,:focus-visible) { color:#354463; background:#eef1f6; }
 .vis-skel { fill: #eef0f2; }
 .vis-skeleton { animation: vis-pulse 1.6s ease-in-out infinite; }
 .vis-fade { animation: vis-fade .5s ease-out both; }
@@ -65,7 +70,13 @@ body.colourblind { --vis-b0: #f3c4b6; --vis-b1: #fbe1c8; --vis-b2: #c5dcf0; --vi
 </style>
 
 <script>
-var graphScrolled = localStorage.getItem('visreport-graphscroll') === '1';
+function preference(key, value) {
+    try {
+        if (value === undefined) return localStorage.getItem(key);
+        localStorage.setItem(key, value);
+    } catch {} // The controls still work when storage is disabled.
+}
+var graphScrolled = preference('visreport-graphscroll') === '1';
 var graphHeight = {% if has_outlook %}278{% else %}200{% endif %};   // room for the visibility outlook row, from the start, so nothing jumps
 
 function applyGraphView(scrolled) {
@@ -90,7 +101,7 @@ function applyGraphView(scrolled) {
 
 function toggleGraphView() {
     graphScrolled = !graphScrolled;
-    localStorage.setItem('visreport-graphscroll', graphScrolled ? '1' : '0');
+    preference('visreport-graphscroll', graphScrolled ? '1' : '0');
     applyGraphView(graphScrolled);
 }
 
@@ -121,13 +132,13 @@ function applyColorblind(cb) {
 
 function toggleColorblind() {
     colorblindMode = !colorblindMode;
-    localStorage.setItem('visreport-colorblind', colorblindMode ? '1' : '0');
+    preference('visreport-colorblind', colorblindMode ? '1' : '0');
     applyColorblind(colorblindMode);
     if (typeof toggleMapColorblind === 'function') toggleMapColorblind();
 }
 
 // Restore saved preference
-if (localStorage.getItem('visreport-colorblind') === '1') {
+if (preference('visreport-colorblind') === '1') {
     colorblindMode = true;
     applyColorblind(true);
 }
@@ -135,6 +146,19 @@ if (localStorage.getItem('visreport-colorblind') === '1') {
 
 
 <script>
+
+{% include "weather/load_forecast.js" %}
+{% firstof weather_slug siteweather.slug as forecast_slug %}
+let weatherRequest;
+function drawWeather(site, weatherUrl, outlookUrl) {
+    if (weatherRequest) weatherRequest.abort();
+    weatherRequest = new AbortController();
+    const signal = weatherRequest.signal;
+    document.getElementById('wind_plot').replaceChildren();
+    document.getElementById('wind_plot_wrapper').scrollLeft = 0;
+    document.getElementById('forecast-status').textContent = '';
+    document.getElementById('best_times')?.replaceChildren();
+    graphHeight = {% if has_outlook %}278{% else %}200{% endif %};
 
 // set the dimensions and margins of the graph
 var margin = {top: 10, right: 25, bottom: 30, left: 60},
@@ -155,9 +179,8 @@ var svg = d3.select("#wind_plot")
 // Apply saved graph view once SVG exists
 applyGraphView(graphScrolled);
 
-{% include "weather/load_forecast.js" %}
-{% firstof weather_slug siteweather.slug as forecast_slug %}
-var wind_data = loadForecast("{%url 'weather_csv' forecast_slug %}").then(({data, cached}) => {
+loadForecast(weatherUrl, signal).then(({data, cached}) => {
+if (signal.aborted) return;
 
 _graphData = data;
 
@@ -324,11 +347,11 @@ svg.append("linearGradient")
                     "graph_point_focus",
                     {
                         page: window.location.pathname,
-                        site: "{{site_slug}}",
+                        site: site,
                         time: a.time
                     },
                     {
-                        throttleKey: "site-weather-focus:{{site_slug}}:" + a.time,
+                        throttleKey: "site-weather-focus:" + site + ":" + a.time,
                         throttleMs: 60000
                     }
                 );
@@ -358,7 +381,7 @@ svg.append("linearGradient")
         if (window.trackNavigation) {
             window.trackNavigation("graph_tap", {
                 page: window.location.pathname,
-                site: "{{site_slug}}",
+                site: site,
                 time: a.time
             });
         }
@@ -409,6 +432,9 @@ svg.append("linearGradient")
       document.getElementById('weather-section').hidden = false;
           if (cached) return;  // No recommendations based on an older forecast.
           var scores_times = data.filter(d => d.weekday !== 'NA');
+          {% if guide_options %}
+          showGuideDays(scores_times);
+          {% else %}
           if (scores_times.length) {
               var periods = d3.rollups(scores_times, v => d3.mean(v, d => d.total_score), d => d.weekday);
               var good = periods.filter(([, score]) => score < 1).slice(0, 4).map(([name]) => name);
@@ -418,6 +444,7 @@ svg.append("linearGradient")
                   : 'Not a great week, but ' + best + ' is your best bet.';
               d3.select('#best_times').append('p').text(message);
           }
+          {% endif %}
 {% if has_outlook %}
           drawOutlook();
 {% endif %}
@@ -427,10 +454,11 @@ svg.append("linearGradient")
     // Each day shows the likely visibility (middle half of similar past days) over a bar of all of them.
     function drawOutlook() {
         drawLaneSkeleton();
-        fetch("{% url 'outlook_json' site_slug %}")
+        fetch(outlookUrl, {signal})
             .then(function(r) { return r.status === 200 ? r.json() : null; })
             .catch(function() { return null; })
             .then(function(outlook) {
+                if (signal.aborted) return;
                 clearLaneSkeleton();
                 if (!outlook) {   // no outlook today: give the room back
                     graphHeight = 200;
@@ -441,8 +469,8 @@ svg.append("linearGradient")
                 drawLane(outlook.days);
                 if (window.trackNavigation) {
                     window.trackNavigation("outlook_shown",
-                        { page: window.location.pathname, site: "{{site_slug}}", headline: outlook.headline },
-                        { throttleKey: "outlook-shown:{{site_slug}}", throttleMs: 60000 });
+                        { page: window.location.pathname, site: site, headline: outlook.headline },
+                        { throttleKey: "outlook-shown:" + site, throttleMs: 60000 });
                 }
             });
     }
@@ -454,9 +482,9 @@ svg.append("linearGradient")
     function showLaneTip(event, day, start) {
         if (window.trackNavigation) {
             window.trackNavigation("outlook_day",
-                { page: window.location.pathname, site: "{{site_slug}}", date: day.date,
+                { page: window.location.pathname, site: site, date: day.date,
                   range: day.range ? day.range[0] + '-' + day.range[1] : '', rough: day.rough },
-                { throttleKey: "outlook-day:{{site_slug}}:" + day.date, throttleMs: 60000 });
+                { throttleKey: "outlook-day:" + site + ":" + day.date, throttleMs: 60000 });
         }
         var rows = [3, 2, 1, 0].filter(function(i) { return day.counts[i]; }).map(function(i) {
             var band = tipBands[3 - i];
@@ -481,8 +509,9 @@ svg.append("linearGradient")
         laneTip.style('left', left + 'px').style('top', top + 'px');
     }
     function hideLaneTip() { laneTip.style('display', 'none'); }
-    document.addEventListener('click', hideLaneTip);
-    window.addEventListener('scroll', hideLaneTip, { passive: true });
+    signal.addEventListener('abort', () => laneTip.remove(), {once:true});
+    document.addEventListener('click', hideLaneTip, {signal});
+    window.addEventListener('scroll', hideLaneTip, { passive: true, signal });
 
     // While the outlook loads: a faint bar and label under each day, where the real ones will appear.
     function drawLaneSkeleton() {
@@ -550,6 +579,15 @@ svg.append("linearGradient")
 
 
 }).catch(forecastUnavailable);
+}
+const defaultForecast = {
+    site: "{{ site_slug|escapejs }}",
+    weather: "{% url 'weather_csv' forecast_slug %}",
+    outlook: "{% url 'outlook_json' site_slug %}"
+};
+{% if not guide_options %}
+drawWeather(defaultForecast.site, defaultForecast.weather, defaultForecast.outlook);
+{% endif %}
 
 </script>
 

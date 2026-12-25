@@ -5,7 +5,7 @@
 <head>
   <!-- Required meta tags -->
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1" , shrink-to-fit=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="shortcut icon" type="image/png" href="{% static  'favicon.png'%}" />
 
   <script src="https://code.jquery.com/jquery-1.12.4.min.js" integrity="sha256-ZosEbRLbNQzLpnKIkEdrPv7lOy9C27hHQ+Xp8a4MxAQ=" crossorigin="anonymous"></script>
@@ -85,7 +85,7 @@
             {%endif%}
           </li>
           <li class="nav-item">
-            <a class="nav-link active aria-current=" page" href="{%url 'about'%}">About</a>
+            <a class="nav-link active" href="{%url 'about'%}">About</a>
           </li>
         </ul>
         <ul class="navbar-nav">
@@ -110,7 +110,7 @@
           {% endif %}
           {% if not user.is_authenticated %}
           <li class="nav-item">
-            <a class="btn btn-light" href="{% url 'login' %}">Log in</a>
+            <a class="btn btn-light" id="account-access" href="{% url 'login' %}">Log in or sign up</a>
           </li>
           {% endif %}
         </ul>

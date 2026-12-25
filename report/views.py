@@ -15,6 +15,7 @@ from django.contrib.auth.models import User
 from django.utils import timezone
 from outlook.models import Switch
 from outlook.rules import water_body
+from . import guide_sites
 
 
 # Create your views here.
@@ -26,10 +27,16 @@ def about(request):
     return render(request, 'report/about.html')
 
 class PasswordLogin(LoginView):
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['saving'] = guide_sites.label(guide_sites.intent(self.get_redirect_url()))
+        return context
+
     def form_valid(self, form):
         response = super().form_valid(form)
         messages.info(self.request, 'login_password_success', extra_tags='outcome')
-        return response
+        change = guide_sites.intent(self.get_redirect_url())
+        return guide_sites.after_login(self.request, change) if change else response
 
     def form_invalid(self, form):
         messages.info(self.request, 'login_password_invalid', extra_tags='outcome')
@@ -85,7 +92,24 @@ class guide(generic.ListView):
     template_name = "report/guide.html"
 
     def get_context_data(self, **kwargs):
-        return super().get_context_data(has_outlook=Switch.is_on(), **kwargs)
+        sites = guide_sites.choices()
+        options = {
+            'sites': sites,
+            'tabs': guide_sites.tabs(self.request.user, sites),
+            'selection': self.request.session.pop('guide_selection', None),
+        }
+        return super().get_context_data(has_outlook=Switch.is_on(), guide_options=options, **kwargs)
+
+    def post(self, request):
+        if not request.user.is_authenticated:
+            return JsonResponse({}, status=401)
+        change = guide_sites.intent(request.POST.get('next'))
+        if not change:
+            return JsonResponse({}, status=400)
+        tabs = guide_sites.save(request.user, change)
+        if not tabs:
+            return JsonResponse({}, status=409)
+        return JsonResponse({'tabs': tabs})
 
     def get_queryset(self):
         seven_day_before = timezone.now() - timedelta(days=7)
@@ -122,13 +146,24 @@ class SignUp(generic.CreateView):
     success_url = reverse_lazy('home')
     template_name = "registration/signup.html"
 
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        url = self.request.GET.get('next')
+        if guide_sites.intent(url) or guide_sites.report_target(url):
+            context.update(next=url, saving=guide_sites.label(guide_sites.intent(url)))
+        return context
+
     def form_valid(self, form):
         view = super(SignUp, self).form_valid(form)
         username, password = form.cleaned_data.get(
             'username'), form.cleaned_data.get('password1')
         user = authenticate(username=username, password=password)
         login(self.request, user)
-        return view
+        change = guide_sites.intent(self.request.GET.get('next'))
+        if change:
+            return guide_sites.after_login(self.request, change)
+        target = guide_sites.report_target(self.request.GET.get('next'))
+        return redirect(target) if target else view
 
 def account(request):
     form = PreferencesForm

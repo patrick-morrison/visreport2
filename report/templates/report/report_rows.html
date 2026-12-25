@@ -1,0 +1,17 @@
+<style>
+@media (max-width: 991px) {
+  .report-rows, .report-rows tbody {display:block}
+  .report-rows thead {display:none}
+  .report-rows tr {display:grid; grid-template-columns:46px 1fr auto;
+    grid-template-areas:"vis site conditions" "date date user" "comment comment comment";
+    background:var(--bs-table-bg); font-size:14px; padding:8px 10px; margin-bottom:2px}
+  .report-rows.one-site tr {grid-template-areas:"vis conditions user" "date date date" "comment comment comment"}
+  .report-rows.table tbody tr > * {padding:2px 0; overflow-wrap:anywhere}
+  .report-vis {grid-area:vis; font-weight:700}
+  .report-site {grid-area:site; padding-right:8px!important}
+  .report-conditions {grid-area:conditions}
+  .report-date {grid-area:date; font-weight:400; font-size:13px}
+  .report-user {grid-area:user; text-align:right; font-size:13px; max-width:36vw}
+  .report-comment {grid-area:comment}
+}
+</style>

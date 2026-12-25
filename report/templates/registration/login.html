@@ -7,13 +7,13 @@
   {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
   {{ form.non_field_errors }}
   <label for="{{ form.username.id_for_label }}">{{ form.username.label }}</label>
-  {% render_field form.username class='form-control mb-3' autocapitalize='none' spellcheck='false' %}
+  {% render_field form.username class='form-control mb-3' autocomplete='username' autocapitalize='none' spellcheck='false' %}
   {{ form.username.errors }}
   <div class="d-flex align-items-baseline justify-content-between">
     <label for="{{ form.password.id_for_label }}">{{ form.password.label }}</label>
     <a href="{% url 'password_reset' %}" class="small">Forgot password?</a>
   </div>
-  {% render_field form.password class='form-control mb-3' %}
+  {% render_field form.password autocomplete='current-password' class='form-control mb-3' %}
   {{ form.password.errors }}
   <button type="submit" id="login_button" class="btn btn-primary">Log in</button>
 </form>
@@ -25,5 +25,4 @@
   <input id="login-email" name="email" type="email" autocomplete="email" required maxlength="254" class="form-control mb-3">
   <button class="btn btn-outline-primary">Email me a login link</button>
 </form>
-<p class="text-center mt-4">New to Vis.Report? <a href="{% url 'signup' %}">Create an account</a></p>
 {% endblock %}

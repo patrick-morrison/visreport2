@@ -7,6 +7,14 @@
     <img class="rounded-circle me-3" src="{% static 'visreportlogo2022_notext.png' %}" width="56" height="56" alt="">
     <h1 class="h3 mb-0">{% block heading %}{% endblock %}</h1>
   </header>
+  {% with page=request.resolver_match.url_name %}
+    {% if page == 'login' %}
+      <p class="small">New here? <a class="fw-bold" href="{% url 'signup' %}{% if next %}?next={{ next|urlencode:'' }}{% endif %}">Sign up</a></p>
+    {% elif page == 'signup' %}
+      <p>Already have an account? <a href="{% url 'login' %}{% if next %}?next={{ next|urlencode:'' }}{% endif %}">Log in</a></p>
+    {% endif %}
+  {% endwith %}
+  {% if saving %}<p>We’ll save <strong>{{ saving }}</strong> to your guide.</p>{% endif %}
   {% block auth %}{% endblock %}
 </main>
 {% endblock %}

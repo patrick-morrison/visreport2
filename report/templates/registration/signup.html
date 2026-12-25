@@ -1,7 +1,27 @@
 {% extends 'registration/auth_base.html' %}
+{% load widget_tweaks %}
 {% block heading %}Create an account{% endblock %}
 {% block auth %}
-<p>Sign up to add visibility reports. By signing up you agree that data you contribute is <a href="{% url 'about' %}">freely available for research</a>.</p>
-{% include 'registration/auth_form.html' with button='Sign up' button_id='signup_button' %}
-<p class="text-center mt-3">Already have an account? <a href="{% url 'login' %}">Log in</a></p>
+<form method="post">
+  {% csrf_token %}
+  {{ form.non_field_errors }}
+  <label for="{{ form.username.id_for_label }}">Username</label>
+  {% render_field form.username class="form-control" autocomplete="username" autocapitalize="none" spellcheck="false" aria-describedby="username-help" %}
+  <p id="username-help" class="small text-muted mt-1 mb-3">Shown alongside your reports.</p>
+  {{ form.username.errors }}
+  <label for="{{ form.email.id_for_label }}">Email address</label>
+  {% render_field form.email class="form-control mb-3" autocomplete="email" %}
+  {{ form.email.errors }}
+  <label for="{{ form.password1.id_for_label }}">Password</label>
+  {% render_field form.password1 class="form-control" autocomplete="new-password" aria-describedby="password-help" %}
+  <p id="password-help" class="small text-muted mt-1 mb-3">At least 8 characters. Avoid common passwords.</p>
+  {{ form.password1.errors }}
+  <label for="{{ form.password2.id_for_label }}">Confirm password</label>
+  {% render_field form.password2 class="form-control mb-3" autocomplete="new-password" %}
+  {{ form.password2.errors }}
+  {{ form.captcha }}
+  {{ form.captcha.errors }}
+  <p class="small text-muted mt-3">By signing up you agree that data you contribute is <a href="{% url 'about' %}">freely available for research</a>.</p>
+  <button class="btn btn-primary" id="signup_button" type="submit">Create account</button>
+</form>
 {% endblock %}

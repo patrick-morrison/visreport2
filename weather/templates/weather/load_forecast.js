@@ -1,5 +1,5 @@
-async function loadForecast(url) {
-    const response = await fetch(url + '?chart=1', {cache: 'no-store'});
+async function loadForecast(url, signal) {
+    const response = await fetch(url + '?chart=1', {cache: 'no-store', signal});
     if (!response.ok) throw new Error('Forecast unavailable');
     const cachedAt = response.headers.get('X-Forecast-Cached-At');
     if (cachedAt) {
@@ -17,6 +17,7 @@ async function loadForecast(url) {
     return {data, cached: Boolean(cachedAt)};
 }
 
-function forecastUnavailable() {
+function forecastUnavailable(error) {
+    if (error.name === 'AbortError') return;
     document.getElementById('weather-section').hidden = true;
 }

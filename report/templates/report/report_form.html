@@ -1,37 +1,22 @@
-<div class="card d-lg-none"> 
-    <h5 class="card-header">Contribute report</h5>
-    <div class="card-body">
-<form method = 'post', id = 'reportform'>
-    {%csrf_token%}
-    {% load widget_tweaks %}
-    <div class="row g-2">
-        {%render_field form.date class='form-control'%}
-        
-        <div class="col-5">
-            <labelclass="form-label">Visibility (m)</label>
-            {%render_field form.visibility class='form-control'%}
-        </div>
-      </div>
-      <div class="row g-2">
-        <div class="col-8">
-            <labelclass="form-label">Comments</label>
-        {%render_field form.comments class='form-control'%}
+{% load widget_tweaks %}
+<form method="post" id="reportform" class="p-3 border rounded">
+  {% csrf_token %}
+  <div class="row g-2 align-items-end">
+    {% render_field form.date class="form-select" %}
+    <div class="col-6 col-lg-2">
+      <label for="{{ form.visibility.id_for_label }}" class="form-label">Visibility (m)</label>
+      {% render_field form.visibility class="form-control" inputmode="numeric" %}
     </div>
-    <div class="col-4">
-        <labelclass="form-label">Conditions</label>
-        {%render_field form.conditions class='form-control'%}
+    <div class="col-6 col-lg-2">
+      <label for="{{ form.conditions.id_for_label }}" class="form-label">Conditions</label>
+      {% render_field form.conditions class="form-select" %}
     </div>
-
-      </div>
-      <br/>
-      <div class="row g-0">
-
-        <input class="btn btn-success btn-lg" type="submit" value="Add Report" />
-      </div>
-
+    <div class="col-12 col-lg-4">
+      <label for="{{ form.comments.id_for_label }}" class="form-label">Comments</label>
+      {% render_field form.comments class="form-control" %}
     </div>
-
-    
-  </form>
-
-</div>
+    <div class="col-12 text-end mt-3">
+      <button class="btn btn-success px-4" type="submit">Add report</button>
+    </div>
+  </div>
+</form>

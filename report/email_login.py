@@ -16,6 +16,8 @@ from django.urls import reverse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods, require_POST
 
+from . import guide_sites
+
 _mailer = ThreadPoolExecutor(max_workers=1)
 
 
@@ -35,6 +37,7 @@ def _send(email, body):
 @require_POST
 @never_cache
 def request_link(request):
+    change = guide_sites.intent(request.POST.get('next'))
     form = PasswordResetForm(request.POST)
     if form.is_valid():
         email = form.cleaned_data['email']
@@ -42,6 +45,8 @@ def request_link(request):
         if cache.add(key, True, 60):
             site = re.fullmatch(r'/([-a-zA-Z0-9_]{1,3})#reports', request.POST.get('next', ''))
             purpose = f'login.{site[1]}' if site else 'login'
+            if change:
+                purpose = 'guide.' + '.'.join(change)
             links = []
             recipient = None
             for user in form.get_users(email):
@@ -59,7 +64,7 @@ def request_link(request):
                     body += '\n\nIf you didn’t request this email, you can ignore it.'
                     body += '\nStaff and admin accounts use password login.'
                     _mailer.submit(_send, recipient, body)
-    return render(request, 'registration/email_sent.html')
+    return render(request, 'registration/email_sent.html', {'next': request.POST.get('next') if change else None})
 
 
 @require_http_methods(['GET', 'POST'])
@@ -75,11 +80,14 @@ def confirm(request, pk, token):
     if request.method == 'POST':
         users = users.select_for_update()
     user = users.filter(pk=pk).first() if pk <= 2147483647 else None
+    change = None
     if user and user.has_usable_password() and user.email:
         try:
             purpose = _signer(user).unsign(token, max_age=900)
             target = re.fullmatch(r'login(?:[.]([-a-zA-Z0-9_]{1,3}))?', purpose)
-            if not target:
+            if purpose.startswith('guide.'):
+                change = guide_sites.intent('/guide?save=' + purpose[6:])
+            if not target and not change:
                 user = None
         except signing.BadSignature:
             user = None
@@ -96,8 +104,10 @@ def confirm(request, pk, token):
         request.session.pop(key, None)
         login(request, user)
         messages.info(request, 'login_email_success', extra_tags='outcome')
+        if change:
+            return guide_sites.after_login(request, change)
         if target[1]:
             site = reverse('detail_site', args=[target[1]])
             return redirect(site + '#reports')
         return redirect('home')
-    return render(request, 'registration/email_confirm.html', {'account': user})
+    return render(request, 'registration/email_confirm.html', {'account': user, 'saving': guide_sites.label(change)})
