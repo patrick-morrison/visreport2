@@ -1,7 +1,24 @@
 function showGuideDays(hours) {
     const times = document.getElementById('best_times');
-    const periods = d3.rollups(hours, rows => d3.mean(rows, d => d.total_score), d => d.weekday);
-    const good = periods.filter(([, score]) => score < 1).map(([name]) => name);
+    // Forecast hours and the guide date use Perth time.
+    const periods = d3.groups(hours.filter(d => d.time >= "{% now 'Y-m-d H:00:00' %}"), d => d.weekday)
+        .filter(([, rows]) => d3.mean(rows, d => d.total_score) < 1);
+    const good = periods.map(([name]) => name);
+    const best = d3.least(periods, ([, rows]) => d3.mean(rows, d => d.total_score));
+    if (best) {
+        const [when, rows] = best;
+        const swell = d3.max(rows, d => +d.swell);
+        const wind = d3.max(rows, d => +d.wind);
+        const sea = rows.every(d => +d.swell_score === 0) && swell <= 1.2
+            ? 'Low swell' : 'Swell up to ' + swell + ' m';
+        const breeze = rows.every(d => ['ENE','E','ESE'].includes(d.wind_dir_text))
+            ? 'easterlies' : wind <= 10 ? 'light winds' : 'winds up to ' + Math.ceil(wind) + ' kt';
+        const summary = document.createElement('small');
+        summary.className = 'text-muted';
+        const period = when.replace(/^([A-Za-z]+) lunchtime$/, 'lunchtime on $1');
+        summary.textContent = sea + ' and ' + breeze + (period.startsWith('lunchtime') ? ' around ' : ' on ') + period + '.';
+        times.append(summary);
+    }
     if (!good.length) times.textContent = 'No clear window this week.';
     for (const [day, names] of d3.group(good, name => name.split(' ')[0])) {
         const row = document.createElement('div');
@@ -19,7 +36,7 @@ function showGuideDays(hours) {
     const find = id => document.getElementById(id);
     const open = find('find-toggle'), picker = find('guide-picker'), slot = find('guide-slot');
     const input = find('guide-search'), results = find('guide-matches'), date = find('guide-date');
-    const form = find('guide-save'), siteLink = find('guide-site');
+    const form = find('guide-save');
     const labels = {MET: 'Mettams Pool', CMT: 'Omeo Shipwreck'};
     const name = code => labels[code] || sites[code].name;
     const today = date.textContent;
@@ -35,6 +52,13 @@ function showGuideDays(hours) {
     function closePicker() {
         picker.hidden = true;
         open.setAttribute('aria-expanded', 'false');
+    }
+
+    function urls(code) {
+        return [
+            defaultForecast.weather.replace('/met/', '/' + sites[code].weather + '/'),
+            defaultForecast.outlook.replace('/MET.json', '/' + code + '.json')
+        ];
     }
 
     function choose(code) {
@@ -67,11 +91,18 @@ function showGuideDays(hours) {
         }
         if (active === code) return;
         active = code;
-        siteLink.href = '/' + code;
-        siteLink.textContent = name(code);
-        const weather = defaultForecast.weather.replace('/met/', '/' + sites[code].weather + '/');
-        const outlook = defaultForecast.outlook.replace('/MET.json', '/' + code + '.json');
-        drawWeather(code, weather, outlook);
+        drawWeather(code, ...urls(code)).then(() => {
+            if (active === code) warmTabs();
+        });
+    }
+
+    function warmTabs() {
+        for (const other of tabs) {
+            if (other === active) continue;
+            const [weather, outlook] = urls(other);
+            forecastFor(weather, loadForecast);
+            {% if has_outlook %}forecastFor(outlook, loadOutlook);{% endif %}
+        }
     }
 
     function search() {
@@ -152,11 +183,12 @@ function showGuideDays(hours) {
 
     const last = preference('visreport-guide');
     const initial = tabs.includes(last) ? last : tabs[0];
-    if (selection && sites[selection.site] && !selection.saved) {
+    if (selection && Object.hasOwn(sites, selection.site) && !tabs.includes(selection.site)) {
+        if (!form && tabs.length < 3) return saveSite(selection.site, tabs.length);
         choose(initial);
         date.textContent = 'Choose a tab to replace';
         open.click();
-        slot.value = '2';
+        slot.value = String(tabs.length - 1);
         input.value = selection.site;
         search();
     } else {

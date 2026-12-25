@@ -149,6 +149,27 @@ if (preference('visreport-colorblind') === '1') {
 
 {% include "weather/load_forecast.js" %}
 {% firstof weather_slug siteweather.slug as forecast_slug %}
+// Share in-flight requests across guide tabs. Only the active draw updates the page.
+const forecastCache = new Map();
+function forecastFor(url, load, signal) {
+    {% if guide_options %}
+    const previous = forecastCache.get(url);
+    if (previous && previous.until > Date.now()) return previous.promise;
+    const promise = load(url);
+    forecastCache.set(url, {promise, until: Date.now() + 5 * 60000});
+    promise.catch(() => {
+        if (forecastCache.get(url)?.promise === promise) forecastCache.delete(url);
+    });
+    return promise;
+    {% else %}
+    return load(url, signal);
+    {% endif %}
+}
+async function loadOutlook(url, signal) {
+    const response = await fetch(url, {signal});
+    if (response.status !== 200) throw new Error('No outlook');
+    return response.json();
+}
 let weatherRequest;
 function drawWeather(site, weatherUrl, outlookUrl) {
     if (weatherRequest) weatherRequest.abort();
@@ -157,7 +178,8 @@ function drawWeather(site, weatherUrl, outlookUrl) {
     document.getElementById('wind_plot').replaceChildren();
     document.getElementById('wind_plot_wrapper').scrollLeft = 0;
     document.getElementById('forecast-status').textContent = '';
-    document.getElementById('best_times')?.replaceChildren();
+    const times = document.getElementById('best_times');
+    if (times) times.style.visibility = 'hidden';
     graphHeight = {% if has_outlook %}278{% else %}200{% endif %};
 
 // set the dimensions and margins of the graph
@@ -179,8 +201,9 @@ var svg = d3.select("#wind_plot")
 // Apply saved graph view once SVG exists
 applyGraphView(graphScrolled);
 
-loadForecast(weatherUrl, signal).then(({data, cached}) => {
+return forecastFor(weatherUrl, loadForecast, signal).then(({data, cached, status}) => {
 if (signal.aborted) return;
+document.getElementById('forecast-status').textContent = status;
 
 _graphData = data;
 
@@ -429,7 +452,11 @@ svg.append("linearGradient")
         svgNode.addEventListener('touchend', function() { Tooltip.style("opacity", 0); });
     })();
 
-      document.getElementById('weather-section').hidden = false;
+          if (times) {
+              times.replaceChildren();
+              times.style.visibility = '';
+          }
+          document.getElementById('weather-section').hidden = false;
           if (cached) return;  // No recommendations based on an older forecast.
           var scores_times = data.filter(d => d.weekday !== 'NA');
           {% if guide_options %}
@@ -454,8 +481,7 @@ svg.append("linearGradient")
     // Each day shows the likely visibility (middle half of similar past days) over a bar of all of them.
     function drawOutlook() {
         drawLaneSkeleton();
-        fetch(outlookUrl, {signal})
-            .then(function(r) { return r.status === 200 ? r.json() : null; })
+        forecastFor(outlookUrl, loadOutlook, signal)
             .catch(function() { return null; })
             .then(function(outlook) {
                 if (signal.aborted) return;
@@ -578,6 +604,8 @@ svg.append("linearGradient")
 {% endif %}
 
 
+}).catch(error => {
+    if (!signal.aborted) throw error;
 }).catch(forecastUnavailable);
 }
 const defaultForecast = {

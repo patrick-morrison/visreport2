@@ -101,6 +101,14 @@ class guide(generic.ListView):
         return super().get_context_data(has_outlook=Switch.is_on(), guide_options=options, **kwargs)
 
     def post(self, request):
+        if 'add_site' in request.POST:
+            code = request.POST['add_site']
+            if not guide_sites.available().filter(site_id=code).exists():
+                return HttpResponse(status=400)
+            if request.user.is_authenticated:
+                return guide_sites.after_login(request, ('add', code))
+            request.session['guide_selection'] = {'site': code, 'saved': False}
+            return redirect('guide')
         if not request.user.is_authenticated:
             return JsonResponse({}, status=401)
         change = guide_sites.intent(request.POST.get('next'))

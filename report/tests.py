@@ -96,7 +96,7 @@ class GuideTest(TestCase):
             self.assertContains(page, '/sites_weather/met/weather_csv/', count=1)
             self.assertContains(page, 'id="wind_plot"', count=1)
             self.assertContains(page, '/outlook/MET.json', count=1)
-            self.assertContains(page, 'href="/MET"')
+            self.assertNotContains(page, 'Better windows at')
             self.assertContains(page, 'var graphHeight = 278')
 
     def test_no_reports_this_week_invites_one(self):

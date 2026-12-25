@@ -3,7 +3,15 @@
 
 <div class = container style = "max-width:70em">
 
-<h2 class="h4 mt-3">{{site.name}} <small class="text-muted">({{site.slug}})</small></h2>
+<div class="d-flex align-items-center flex-wrap gap-2 mt-3 mb-2">
+  <h2 class="h4 mb-0 me-auto">{{site.name}} <small class="text-muted">({{site.slug}})</small></h2>
+  {% if site.weather and site.region1_id != 'newcastle' %}
+    <form method="post" action="{% url 'guide' %}">
+      {% csrf_token %}
+      <button class="btn btn-link link-secondary btn-sm px-0" name="add_site" value="{{ site.slug }}">Save to guide</button>
+    </form>
+  {% endif %}
+</div>
 
 {% if site.description %}<p class="mb-2">
     {{site.description}}

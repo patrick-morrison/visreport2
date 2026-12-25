@@ -96,9 +96,8 @@
 #guide-matches button { display:flex; justify-content:space-between; gap:8px; width:100%; background:white; color:#354463; border:0; padding:9px 11px; font-size:15px; border-radius:4px; text-align:left; }
 #guide-matches button:is(:hover,:focus-visible) { background:#f0f3f8; }
 #guide-matches small { color:#68717c; }
-#guide-site {display:inline-block;max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}
-#guide #best_times { height:72px; overflow:auto; font-size:15px; line-height:24px; margin:4px 0 12px; }
-#guide #best_times b { display:inline-block; width:110px; }
+#guide #best_times { font-size:15px; line-height:24px; margin:4px 0 12px; }
+#guide #best_times div { display:grid; grid-template-columns:105px 1fr; }
 #guide .weather-tools { border-top:1px solid #dde1e6; }
 #guide .guide-note { font-size:13px; margin:5px 0 16px; color:#626b78; }
 #guide .dive { display:grid; grid-template-columns:48px minmax(0,1fr) 50px 77px; align-items:baseline; padding:8px 0;
@@ -131,7 +130,6 @@
       </div>
     </div>
     <section id="weather-section" hidden>
-      <small class="text-muted d-flex gap-1 align-items-baseline"><span>Better windows at</span> <a id="guide-site" class="link-secondary" href="{% url 'detail_site' 'MET' %}">Mettams Pool</a></small>
       <div id="best_times"></div>
       {% include "weather/site_weather_display.html" with site_slug="MET" weather_slug="met" %}
       <p class="guide-note"><span id="graph-guide">Guide: <span style="color:green">green good,</span> <span style="color:red">red bad.</span> Arrows wind, line swell.</span><br>
@@ -304,7 +302,7 @@
 </script>
 
 <hr>
-<p class="text-muted text-end"><small>
+<p class="text-muted"><small>
     The data behind this site is <a href="{% url 'about' %}">open for analysis</a> and can be used to explore how wind, swell, and other factors affect underwater visibility (<a href="https://padmorrison.com/posts/2021-09-05-predicting-underwater-visibility/" target="_blank">see this analysis</a>).
     You can also see how the weather forecasting code works (<a href="https://padmorrison.com/posts/2022-04-16-visualising-weather-forecasts-for-diving-and-snorkelling/" target="_blank">see how this is coded</a>).
 </small></p>

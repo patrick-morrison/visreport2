@@ -14,12 +14,8 @@
 </head>
 
 <style>
-    html {
-        height: 100%;
-    }
-
-    body {
-        height: calc(100% - 56px);
+    body > nav.navbar {
+        z-index: 1030;
     }
 
     body > footer {
@@ -27,7 +23,8 @@
     }
 
     #map {
-        height: 100%;
+        position: fixed;
+        inset: 56px 0 0;
     }
 
     .leaflet-tooltip-pane .label {

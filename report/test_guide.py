@@ -23,6 +23,19 @@ class GuideTests(TestCase):
                                        location={'type': 'Point', 'coordinates': [115, -32]})
             SiteWeather.objects.create(site=site, slug=slug.lower())
 
+    def test_save_from_site(self):
+        self.assertContains(self.client.get('/WOO'), 'Save to guide')
+        def add(code):
+            return self.client.post('/guide', {'add_site': code}, follow=True).context['guide_options']
+        self.assertEqual(add('WOO')['selection']['site'], 'WOO')
+        self.assertFalse(GuidePreferences.objects.exists())
+        self.client.force_login(self.user)
+        self.assertEqual(add('WOO')['tabs'], ['MET', 'CMT', 'WOO'])
+        self.assertTrue(add('WOO')['selection']['saved'])
+        self.assertFalse(add('SCR')['selection']['saved'])
+        self.assertEqual(GuidePreferences.objects.get().sites, ['MET', 'CMT', 'WOO'])
+        self.assertEqual(self.client.post('/guide', {'add_site': 'XXX'}).status_code, 400)
+
     def test_password_returns_to_guide_once(self):
         change = '/guide?save=add.WOO'
         login = self.client.get('/accounts/login/', {'next': change})
