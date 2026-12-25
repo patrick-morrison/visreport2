@@ -536,6 +536,10 @@ svg.append("linearGradient")
     }
     function hideLaneTip() { laneTip.style('display', 'none'); }
     signal.addEventListener('abort', () => laneTip.remove(), {once:true});
+    // Chart scrubbing prevents the click that normally dismisses the outlook.
+    document.getElementById('wind_plot').addEventListener('pointerdown', event => {
+        if (!event.target.closest('.vis-lane')) hideLaneTip();
+    }, {signal});
     document.addEventListener('click', hideLaneTip, {signal});
     window.addEventListener('scroll', hideLaneTip, { passive: true, signal });
 
