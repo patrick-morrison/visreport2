@@ -57,19 +57,58 @@
 
       <ul class="nav navbar-nav ms-auto">
         <li class="nav-item">
-          {% if request.get_full_path != "/guide" %}
-          <a class="nav-link active" href="{%url 'guide'%}">Guide</a>
-          {%endif%}
-          {% if request.get_full_path == "/guide" %}
+          {% if request.path == "/guide" %}
           <a class="nav-link active" href="{%url 'home'%}">Map View</a>
-          {%endif%}
+          {% else %}
+          <a class="nav-link active" id="guide-link" href="{%url 'guide'%}">Guide</a>
+          {% if request.resolver_match.url_name != 'email_confirm' and request.resolver_match.url_name != 'password_reset_confirm' %}
+          <script>
+            // One label per browser until 4 pm Perth time, 1 January.
+            (() => {
+              const link = document.getElementById('guide-link');
+              const key = 'guide-label-dec26';
+              let arm;
+              try {
+                if (Date.now() >= Date.parse('2027-01-01T16:00:00+08:00')) {
+                  localStorage.removeItem(key);
+                  return;
+                }
+                arm = localStorage.getItem(key);
+                if (arm !== 'a' && arm !== 'b') {
+                  arm = Math.random() < 0.5 ? 'a' : 'b';
+                  localStorage.setItem(key, arm);
+                }
+              } catch { return; }
+              if (arm === 'b') link.textContent = 'Dive forecast';
+
+              document.addEventListener('DOMContentLoaded', () => {
+                const track = action => window.trackNavigation?.('guide_nav_' + arm + '_' + action);
+                const observer = new IntersectionObserver(entries => {
+                  if (entries.some(entry => entry.isIntersecting) && !document.hidden) {
+                    track('shown');
+                    observer.disconnect();
+                    document.removeEventListener('visibilitychange', observe);
+                  }
+                });
+                function observe() {
+                  observer.disconnect();
+                  if (!document.hidden) observer.observe(link);
+                }
+                document.addEventListener('visibilitychange', observe);
+                observe();
+                link.addEventListener('click', () => track('click'));
+              });
+            })();
+          </script>
+          {% endif %}
+          {% endif %}
         </li>
       </ul>
 
 
 
 
-      <button class="navbar-toggler ms-3" type="button" data-bs-toggle="collapse" data-bs-target="#navbar"
+      <button class="navbar-toggler ms-2 ms-sm-3" type="button" data-bs-toggle="collapse" data-bs-target="#navbar"
         aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
         <span class="navbar-toggler-icon"></span>
       </button>
