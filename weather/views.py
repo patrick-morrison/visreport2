@@ -143,17 +143,3 @@ def _render_csv(site_weather, chart=False):
     for index, row in enumerate(hours):
         writer.writerow([index, *row.values()])
     return response
-
-
-def saved_charts(codes):
-    """Reuse fresh cached charts on the guide without calling a provider."""
-    now = timezone.now()
-    charts = {}
-    for row in SiteWeather.objects.filter(site_id__in=codes, weather_updated__gte=now - FRESH):
-        if not row.weather or timezone.localdate(row.weather_updated) != timezone.localdate(now):
-            continue
-        try:
-            charts[row.site_id] = _render_csv(row, chart=True).content.decode()
-        except (KeyError, TypeError, ValueError, IndexError, AttributeError, csv.Error):
-            continue
-    return charts

@@ -19,15 +19,15 @@ function showGuideDays(hours, conditions) {
         const summary = document.createElement('small');
         summary.className = 'text-muted';
         summary.textContent = sea + ' and ' + breeze + ' on:';
-        times.append(summary);
+        times.appendChild(summary);
     } else {
         if (conditions) {
             const hint = document.createElement('small');
             hint.className = 'd-block text-muted';
             hint.textContent = conditions;
-            times.append(hint);
+            times.appendChild(hint);
         }
-        times.append('No clear window this week.');
+        times.appendChild(document.createTextNode('No clear window this week.'));
     }
     for (const [day, names] of d3.group(good, name => name.split(' ')[0])) {
         const row = document.createElement('div');
@@ -35,13 +35,14 @@ function showGuideDays(hours, conditions) {
         label.textContent = day;
         const parts = names.map(name => name.slice(day.length + 1));
         const text = parts.length === 2 ? parts.join(' and ') : parts.join(', ');
-        row.append(label, text.charAt(0).toUpperCase() + text.slice(1));
-        times.append(row);
+        row.appendChild(label);
+        row.appendChild(document.createTextNode(text.charAt(0).toUpperCase() + text.slice(1)));
+        times.appendChild(row);
     }
 }
 
 (() => {
-    const {sites, selection, tabs, forecasts} = JSON.parse(document.getElementById('guide-options').textContent);
+    const {sites, selection, tabs} = JSON.parse(document.getElementById('guide-options').textContent);
     const find = id => document.getElementById(id);
     const open = find('find-toggle'), picker = find('guide-picker'), slot = find('guide-slot');
     const input = find('guide-search'), results = find('guide-matches'), date = find('guide-date');
@@ -199,10 +200,6 @@ function showGuideDays(hours, conditions) {
         }
     }
 
-    // Seed only fresh saved tabs, using the same rows as the weather endpoint.
-    for (const [id, csv] of Object.entries(forecasts)) {
-        forecastFor(urls(id)[0], async () => parseForecast(csv));
-    }
     const last = preference('visreport-guide');
     const initial = tabs.includes(last) ? last : tabs[0];
     if (selection && Object.hasOwn(sites, selection.site) && !tabs.includes(selection.site)) {
