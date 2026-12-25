@@ -19,44 +19,42 @@ function showGuideDays(hours) {
     const find = id => document.getElementById(id);
     const open = find('find-toggle'), picker = find('guide-picker'), slot = find('guide-slot');
     const input = find('guide-search'), results = find('guide-matches'), date = find('guide-date');
-    const form = find('guide-save'), login = find('guide-login'), siteLink = find('guide-site');
+    const form = find('guide-save'), siteLink = find('guide-site');
     const labels = {MET: 'Mettams Pool', CMT: 'Omeo Shipwreck'};
     const name = code => labels[code] || sites[code].name;
     const today = date.textContent;
-    let active, pending;
+    let active;
+    const guestKey = 'visreport-guest-tabs';
+    if (!form) {
+        const saved = (preference(guestKey) || '').split(',');
+        if (saved.length <= 3 && saved.every(id => Object.hasOwn(sites, id))) {
+            tabs.splice(0, tabs.length, ...saved);
+        }
+    }
 
     function closePicker() {
         picker.hidden = true;
         open.setAttribute('aria-expanded', 'false');
     }
 
-    function choose(code, position) {
+    function choose(code) {
         closePicker();
-        const shown = tabs.slice();
-        pending = '';
-        if (!tabs.includes(code)) {
-            pending = '/guide?save=' + (tabs[position] || 'add') + '.' + code;
-            shown[position] = code;
-        } else {
-            preference('visreport-guide', code);
-        }
-        date.hidden = Boolean(pending);
+        preference('visreport-guide', code);
         date.textContent = today;
-        if (form) form.hidden = !pending;
-        if (login) {
-            login.hidden = !pending;
-            const query = pending ? '?next=' + encodeURIComponent(pending) : '';
-            find('account-access').href = login.href = "{% url 'login' %}" + query;
+        if (!form) {
+            const original = ['MET', 'CMT', 'add'][tabs.indexOf(code)];
+            const query = code === original ? '' : '?next=' + encodeURIComponent('/guide?save=' + original + '.' + code);
+            find('account-access').href = "{% url 'login' %}" + query;
             find('account-signup').href = "{% url 'signup' %}" + query;
         }
 
         const bar = open.parentNode;
-        bar.classList.toggle('three', shown.length === 3);
+        bar.classList.toggle('three', tabs.length === 3);
         bar.querySelectorAll('[aria-pressed]').forEach(tab => tab.remove());
-        for (const id of shown) {
+        for (const id of tabs) {
             const tab = document.createElement('button');
             tab.type = 'button';
-            tab.textContent = shown.length === 3 && labels[id] ? name(id).split(' ')[0] : name(id);
+            tab.textContent = tabs.length === 3 && labels[id] ? name(id).split(' ')[0] : name(id);
             tab.title = name(id);
             tab.setAttribute('aria-label', name(id));
             tab.setAttribute('aria-pressed', id === code);
@@ -67,7 +65,6 @@ function showGuideDays(hours) {
             };
             bar.insertBefore(tab, open);
         }
-        if (form) form.querySelector('button').textContent = 'Save site';
         if (active === code) return;
         active = code;
         siteLink.href = '/' + code;
@@ -89,7 +86,7 @@ function showGuideDays(hours) {
             abbr.textContent = id;
             option.append(name(id), abbr);
             option.onclick = () => {
-                choose(id, Number(slot.value));
+                saveSite(id, Number(slot.value));
                 open.focus({preventScroll:true});
             };
             results.append(option);
@@ -125,41 +122,45 @@ function showGuideDays(hours) {
         if (!event.target.closest('#guide-controls')) closePicker();
     });
 
-    if (form) form.onsubmit = async event => {
-        event.preventDefault();
+    async function saveSite(code, position) {
+        closePicker();
+        if (!form) {
+            tabs[position] = code;
+            preference(guestKey, tabs.join(','));
+            choose(code);
+            return;
+        }
         const data = new FormData(form);
+        const pending = '/guide?save=' + (tabs[position] || 'add') + '.' + code;
         data.set('next', pending);
-        const button = form.querySelector('button');
-        button.disabled = true;
         find('guide-controls').inert = true;
         try {
-            const response = await fetch("{% url 'guide' %}", {method:'POST', body:data});
+            const response = await fetch("{% url 'guide' %}", {method:'POST', body:data, keepalive:true});
             if (response.status === 401) {
                 location.assign("{% url 'login' %}?next=" + encodeURIComponent(pending));
                 return;
             }
             if (!response.ok) throw new Error();
             tabs.splice(0, tabs.length, ...(await response.json()).tabs);
-            choose(active);
-            date.textContent = 'Saved';
+            choose(code);
         } catch {
-            button.textContent = 'Retry save';
+            date.textContent = 'Couldn’t save. Try again.';
         } finally {
-            button.disabled = false;
             find('guide-controls').inert = false;
         }
-    };
+    }
 
     const last = preference('visreport-guide');
     const initial = tabs.includes(last) ? last : tabs[0];
     if (selection && sites[selection.site] && !selection.saved) {
-        choose(selection.site, 2);
+        choose(initial);
+        date.textContent = 'Choose a tab to replace';
         open.click();
         slot.value = '2';
         input.value = selection.site;
         search();
     } else {
         choose(selection && tabs.includes(selection.site) ? selection.site : initial);
-        if (selection?.saved) date.textContent = 'Saved';
+
     }
 })();

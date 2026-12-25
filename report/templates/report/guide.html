@@ -81,7 +81,6 @@
 #guide h1 { font-size:20px; font-weight:650; margin:0; letter-spacing:-.4px; }
 #guide h2 { font-size:17px; font-weight:650; margin:0; }
 #guide .guide-head { display:flex; align-items:center; justify-content:space-between; height:46px; margin-top:10px; }
-#guide .guide-head a, #guide .guide-head button { color:#198754; border:0; background:none; font-size:14px; padding:0; text-decoration:underline; }
 .guide-switch { display:flex; gap:14px; align-items:center; border-bottom:1px solid #dde1e6; margin-bottom:12px; }
 .guide-switch button { min-width:0; height:44px; padding:0; color:#626b78; background:none; border:0; border-bottom:2px solid transparent;
     margin-bottom:-1px; font-size:15px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
@@ -119,11 +118,7 @@
     <div class="guide-head">
       <h1>Perth dive guide</h1>
       <small id="guide-date" class="text-muted" role="status">{% now 'D j M' %}</small>
-      {% if user.is_authenticated %}
-        <form id="guide-save" hidden method="post">{% csrf_token %}<button type="submit">Save site</button></form>
-      {% else %}
-        <a id="guide-login" hidden href="{% url 'login' %}">Log in to save</a>
-      {% endif %}
+      {% if user.is_authenticated %}<form hidden id="guide-save" method="post">{% csrf_token %}</form>{% endif %}
     </div>
     <div class="position-relative" id="guide-controls">
       <div class="guide-switch" role="group" aria-label="Forecast sites">
