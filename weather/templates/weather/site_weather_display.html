@@ -12,6 +12,13 @@
 </div>
 
 <style> /* set the CSS */
+#wind_plot svg { display: block; }
+@media (max-width: 700px) {
+  .fit-week .tick text { font-size: 16px; }
+  .fit-week .time-axis .tick text { font-size: 19px; font-weight: 500; }
+  .fit-week .vis-lane g text:first-child { font-size: 18px !important; }
+  .fit-week .vis-lane g text:not(:first-child) { font-size: 14px !important; }
+}
 .vis-skel { fill: #eef0f2; }
 .vis-skeleton { animation: vis-pulse 1.6s ease-in-out infinite; }
 .vis-fade { animation: vis-fade .5s ease-out both; }
@@ -58,7 +65,7 @@ body.colourblind { --vis-b0: #f3c4b6; --vis-b1: #fbe1c8; --vis-b2: #c5dcf0; --vi
 </style>
 
 <script>
-var graphScrolled = localStorage.getItem('visreport-graphscroll') !== '0';
+var graphScrolled = localStorage.getItem('visreport-graphscroll') === '1';
 var graphHeight = {% if has_outlook %}278{% else %}200{% endif %};   // room for the visibility outlook row, from the start, so nothing jumps
 
 function applyGraphView(scrolled) {
@@ -66,13 +73,15 @@ function applyGraphView(scrolled) {
     var svgEl = document.querySelector('#wind_plot svg');
     var btn = document.getElementById('graph-toggle');
     if (!svgEl) return;
+    wrapper.classList.toggle('fit-week', !scrolled);
     if (scrolled) {
         wrapper.style.overflowX = 'scroll';
         svgEl.style.width = '700px';
         svgEl.style.height = graphHeight + 'px';
         btn.textContent = '⇔ Fit week';
     } else {
-        wrapper.style.overflowX = '';
+        wrapper.scrollLeft = 0;
+        wrapper.style.overflowX = 'hidden';
         svgEl.style.width = '100%';
         svgEl.style.height = 'auto';
         btn.textContent = '⇔ Scroll days';
@@ -144,7 +153,7 @@ var svg = d3.select("#wind_plot")
 
 
 // Apply saved graph view once SVG exists
-document.addEventListener('DOMContentLoaded', function() { applyGraphView(graphScrolled); });
+applyGraphView(graphScrolled);
 
 {% include "weather/load_forecast.js" %}
 {% firstof weather_slug siteweather.slug as forecast_slug %}
@@ -163,7 +172,7 @@ var domain = d3.extent(dates);
 var lastWeather = domain[1];
 {% if has_outlook %}
 // Reserve the full Perth week without extending the weather observations.
-var today = d3.timeParse('%Y-%m-%d')('{% now "Y-m-d" %}');
+var today = d3.timeDay.floor(domain[0]);
 if (!cached) domain = [today, d3.timeDay.offset(today, 7)];
 {% endif %}
 
@@ -185,7 +194,10 @@ var x = d3.scaleTime()
 
 svg.append("g")
     .attr("transform", "translate(0," + height + ")")
-    .call(d3.axisBottom(x));
+    .attr('class', 'time-axis')
+    .call(d3.axisBottom(x)
+        .tickValues(d3.timeHour.every(12).range(domain[0], domain[1]).filter(d => d.getHours() === 12))
+        .tickFormat(d3.timeFormat('%a %d')));
 
  var y = d3.scaleLinear()
     .domain([0, 30])
@@ -262,8 +274,7 @@ svg.append("linearGradient")
     .text("swell (m)");
 
 
-  d3.select('g')
-	.selectAll('path')
+  svg.selectAll('path.wind-arrow')
 	.data(data)
 	.enter()
 	.append('path')

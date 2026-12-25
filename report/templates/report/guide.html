@@ -91,10 +91,11 @@
     <small class="text-muted"><span id="graph-guide">Guide: <span style="color:green">green good,</span> <span style="color:red">red bad.</span> Arrows wind, line swell.</span> Tap graph for more. <a class="link-secondary" href="{% url 'detail_site' 'MET' %}">This is the weather for Mettams Pool.</a></small>
     </p>
     </section>
-    <p>Underwater visibility is harder to predict. Here's what divers have reported this week:</p>
+    {% if object_list %}<p>Underwater visibility is harder to predict. Here's what divers have reported this week:</p>{% endif %}
 
     <div class="table-responsive">
 
+                {% if object_list %}
                 <ul>
                 {% for report in object_list %}
                 <li>
@@ -111,17 +112,19 @@
                      <a style="color:black; text-decoration:none" onmouseover="style='text-decoration:underline'" onmouseout="style='text-decoration:none;color:black;'" href = "{%url 'detail_site' report.site.slug%}">{{report.site.name}} <small><i>({{report.site.slug}})
                      </small></i></a>
                     - @{{report.user}} {{report.since}}</li>
-                {% empty %}
-                <li><span class="text-muted">No reports this week.</span>
-                    {% include "report/report_audience.html" %}
-                    {% if user.is_authenticated %}<a class="link-success" href="{%url 'home'%}">Add a report</a>
-                    {% else %}<a class="link-success" href="{%url 'login'%}">Log in to add a report</a>{% endif %}</li>
                 {% endfor %}
-                    </ul>
+                </ul>
+                {% else %}
+                <div class="mb-3"><span>No reports this week.</span>
+                    {% if user.is_authenticated %}<a class="link-success" href="{%url 'home'%}">Add a report</a>
+                    {% else %}<a class="link-success" href="{%url 'login'%}">Log in to add a report</a>{% endif %}
+                    {% include "report/report_audience.html" %}
+                </div>
+                {% endif %}
         <p><a class="link-dark" href = "{%url 'list'%}">See the full list here</a>, or view <a class="link-dark" href = "{%url 'home'%}">the map</a> below.</p>
 
         <p>Tap the bubbles for more information, then tap the popup text to see site details and vis reports.
-            {% if user.is_authenticated == False %}
+            {% if object_list and not user.is_authenticated %}
               <a class="link-success" href="{%url 'login'%}">Log in to make your own reports.</a>
             {% endif %}</p>
 
