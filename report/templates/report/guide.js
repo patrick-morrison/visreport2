@@ -7,9 +7,11 @@ function showGuideDays(hours, conditions) {
     if (good.length) {
         const rows = periods.flatMap(([, hours]) => hours);
         const swell = d3.max(rows, d => +d.swell);
+        // “Under” needs a strict upper bound, even at the peak hour.
+        const swellLimit = (Math.floor(swell * 10) + 1) / 10;
         const wind = d3.max(rows, d => +d.wind);
         const sea = rows.every(d => +d.swell_score === 0) && swell <= 1.2
-            ? 'Low swell' : 'Swell up to ' + swell + ' m';
+            ? 'Low swell' : 'Swell under ' + swellLimit + ' m';
         const easterly = rows.every(d => ['ENE', 'E', 'ESE'].includes(d.wind_dir_text));
         const breeze = wind <= 10
             ? (easterly ? 'light easterlies' : 'light winds')
