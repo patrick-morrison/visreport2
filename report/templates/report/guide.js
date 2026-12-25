@@ -4,22 +4,23 @@ function showGuideDays(hours) {
     const periods = d3.groups(hours.filter(d => d.time >= "{% now 'Y-m-d H:00:00' %}"), d => d.weekday)
         .filter(([, rows]) => d3.mean(rows, d => d.total_score) < 1);
     const good = periods.map(([name]) => name);
-    const best = d3.least(periods, ([, rows]) => d3.mean(rows, d => d.total_score));
-    if (best) {
-        const [when, rows] = best;
+    if (good.length) {
+        const rows = periods.flatMap(([, hours]) => hours);
         const swell = d3.max(rows, d => +d.swell);
         const wind = d3.max(rows, d => +d.wind);
         const sea = rows.every(d => +d.swell_score === 0) && swell <= 1.2
             ? 'Low swell' : 'Swell up to ' + swell + ' m';
-        const breeze = rows.every(d => ['ENE','E','ESE'].includes(d.wind_dir_text))
-            ? 'easterlies' : wind <= 10 ? 'light winds' : 'winds up to ' + Math.ceil(wind) + ' kt';
+        const easterly = rows.every(d => ['ENE', 'E', 'ESE'].includes(d.wind_dir_text));
+        const breeze = wind <= 10
+            ? (easterly ? 'light easterlies' : 'light winds')
+            : (easterly ? 'easterlies' : 'winds') + ' up to ' + Math.ceil(wind) + ' kt';
         const summary = document.createElement('small');
         summary.className = 'text-muted';
-        const period = when.replace(/^([A-Za-z]+) lunchtime$/, 'lunchtime on $1');
-        summary.textContent = sea + ' and ' + breeze + (period.startsWith('lunchtime') ? ' around ' : ' on ') + period + '.';
+        summary.textContent = sea + ' and ' + breeze + ' on:';
         times.append(summary);
+    } else {
+        times.textContent = 'No clear window this week.';
     }
-    if (!good.length) times.textContent = 'No clear window this week.';
     for (const [day, names] of d3.group(good, name => name.split(' ')[0])) {
         const row = document.createElement('div');
         const label = document.createElement('b');
